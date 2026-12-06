@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.18.6";
+var APP_VERSION = "1.18.7";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -403,13 +403,25 @@ function rowsOk(obj) { return valuesOf(obj).filter(function (r) { return r && to
 /* Séance à charges limitées (matériel de la maison) : comptée dans le volume et la semaine,
    pas dans la force ni pour les charges conseillées. */
 function forceOk(s) { return !(s && s.lim); }
+/* Semaine de décharge : charges volontairement baissées, donc pas une base pour la charge conseillée */
+function inDeload(s) {
+  if (!s || !s.date) return false;
+  var p = s.programme && D.programmes[s.programme], w;
+  if (p && s.semaine) return !!(p.deload && p.deload.indexOf(s.semaine) >= 0);
+  return valuesOf(D.programmes).some(function (q) {
+    if (!q || !q.debut || !q.semaines || !q.deload) return false;
+    w = Math.floor(diffDays(s.date, q.debut) / 7) + 1;
+    return w >= 1 && w <= q.semaines && q.deload.indexOf(w) >= 0;
+  });
+}
+function suggestOk(s) { return forceOk(s) && !inDeload(s); }
 function lastPerf(exId, before) {
-  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.sets && s.sets[exId] && forceOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.sets && s.sets[exId] && suggestOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   for (var i = 0; i < list.length; i++) { var rows = rowsOk(list[i].sets[exId]); if (rows.length) return { date: list[i].date, rows: rows }; }
   return null;
 }
 function lastRemp(nom, before) {
-  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.remp && forceOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.remp && suggestOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   for (var i = 0; i < list.length; i++) {
     var ks = keysOf(list[i].remp);
     for (var j = 0; j < ks.length; j++) { var r = list[i].remp[ks[j]]; if (r && r.nom === nom && r.sets) { var rows = rowsOk(r.sets); if (rows.length) return { date: list[i].date, rows: rows }; } }
@@ -441,7 +453,7 @@ function suggestion(e, p, date) {
    plus, où la marge s'estime mieux (Larsen et al., PeerJ 2021). Alléger après 2 séances sous la cible : règle de
    pratique, sans étude qui fixe ce seuil. Toujours un conseil : l'athlète choisit. */
 function lastPerfs(exId, before, n) {
-  var out = [], list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.sets && s.sets[exId] && forceOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  var out = [], list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.sets && s.sets[exId] && suggestOk(s); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   for (var i = 0; i < list.length && out.length < n; i++) { var rows = rowsOk(list[i].sets[exId]); if (rows.length) out.push({ date: list[i].date, rows: rows }); }
   return out;
 }
@@ -948,13 +960,13 @@ function catRows(s, k) {
 }
 function byDateDesc(a, b) { return a.date < b.date ? 1 : -1; }
 function lastCat(k, before) {
-  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && forceOk(s); }).sort(byDateDesc);
+  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && suggestOk(s); }).sort(byDateDesc);
   for (var i = 0; i < list.length; i++) { var rows = catRows(list[i], k); if (rows.length) return { date: list[i].date, rows: rows, best: bestRow(CAT[k], rows), salle: list[i].type !== LIBRE }; }
   return null;
 }
 function lastAutre(nom, before) {
   var key = String(nom).trim().toLowerCase();
-  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.type === LIBRE && forceOk(s); }).sort(byDateDesc);
+  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.type === LIBRE && suggestOk(s); }).sort(byDateDesc);
   for (var i = 0; i < list.length; i++) {
     var s = list[i], rows = [];
     (s.liste || []).forEach(function (it) { if (it.k === "autre" && String(it.nom || "").trim().toLowerCase() === key && s.sets && s.sets[it.u]) rows = rows.concat(rowsOk(s.sets[it.u])); });
