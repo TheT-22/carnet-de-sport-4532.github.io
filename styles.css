@@ -539,3 +539,5 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .rub-h:first-child { margin-top: 0; }
 .morn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .morn-grid .field .tiny { margin-top: 2px; }
+.ex-sum .ex-go { pointer-events: none; }
+.ex-sum .tiny { display: block; }
