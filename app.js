@@ -568,6 +568,9 @@ function renderMasthead() {
   else if (P && (S.date || todayStr()) > lastDay()) {
     h += '<div class="block"><div class="block-title"><h2>' + esc(P.titre || "Programme") + '</h2><span class="tiny muted num">terminé le ' + esc(fmtShort(lastDay())) + "</span></div>" +
       '<p class="block-goal">Bloc terminé : continue en séances libres. Le bloc suivant s\'installe dans Réglages, avec le lien de ton coach.</p></div>';
+  } else if (P && S.view !== "semaine") {
+    var cw = weekOf(S.date || todayStr()), inb = inBlock(S.date || todayStr());
+    h += '<button type="button" class="block-line" data-act="gotoweek" data-w="' + (inb ? cw : 1) + '"><b>' + esc(P.titre || "Programme") + '</b><span class="tiny muted">' + (inb ? "semaine " + cw + " sur " + P.semaines + (P.deload && P.deload.indexOf(cw) >= 0 ? ", décharge" : "") : esc(fmtShort(P.debut)) + " au " + esc(fmtShort(lastDay()))) + '</span><span class="chev" aria-hidden="true">›</span></button>';
   } else if (P) {
     var totals = [], max = 1;
     for (var w = 1; w <= P.semaines; w++) {
@@ -653,7 +656,7 @@ function viewJour() {
   }
   h += "</div>";
   h += '<div class="daynav"><h1>' + esc(fmtLong(date)) + "</h1>" + (date !== initialDate() || S.stripMon !== mondayOfDate(initialDate()) ? '<button type="button" class="linkbtn" data-act="today">Aujourd\'hui</button>' : "") + "</div>";
-  h += '<p class="small muted">' + esc(weekLabel(date)) + "</p>";
+  var wl = weekLabel(date); if (!/^Semaine \d+(, décharge)?$/.test(wl)) h += '<p class="small muted">' + esc(wl) + "</p>";
   if (P && todayStr() < P.debut && date === P.debut) h += '<div class="note info">Le bloc commence le ' + esc(fmtLong(P.debut)) + ". Voici la première séance.</div>";
   if (!isStandalone && !D.astuceVue) h += '<div class="note info row"><span class="grow">Installe l\'application sur ton écran d\'accueil pour l\'utiliser sans réseau et protéger tes données.</span><button type="button" class="btn small" data-act="view" data-v="reglages" data-r="ecran">Comment faire</button></div>';
   if (plan === null && P && (P.question || versionKeys().length > 1)) h += choiceSheet(w);
@@ -669,9 +672,8 @@ function viewJour() {
   types.forEach(function (t) { if (!isReplaced(date, t)) h += sessionSheet(date, t, w); });
   if (libreOf(date)) h += libreSheet(date);
   cardioOf(date).forEach(function (s) { h += cardioSheet(date, s); });
-  if (date === todayStr()) h += weekCard(date);
+  h += weekBilanPrompt(date);
   h += addSheet(date, types);
-  h += claudeSheet("jour");
   return h;
 }
 function freeSheet(date) {
@@ -719,9 +721,10 @@ function sleepWeek(mon) {
 function sleepLabel(sw) { return sw.n ? "moyenne de la semaine, " + sw.n + " nuit" + (sw.n > 1 ? "s" : "") : "moyenne de la semaine"; }
 function weightSheet(date) {
   var p = D.pesees[date] || {}, mon = mondayOfDate(date), avg = weekAvg(mon), sw = sleepWeek(mon), sl = parseHours(p.sommeil);
-  return '<div class="sheet morning"><h2>Ce matin</h2><div class="row end"><label class="field grow" for="kg-' + date + '"><span>Pesée, à jeun (kg)</span>' + inp("pesees", date, "kg", p.kg, 'id="kg-' + date + '" inputmode="decimal" class="n" placeholder="ex. 76,2"') + '</label><div class="stat"><b data-avg="kg">' + fmt(avg, 2) + '</b><span>moyenne de la semaine</span></div></div>' +
-    '<div class="row end"><label class="field grow" for="sl-' + date + '"><span>Heures de sommeil cette nuit</span>' + inp("pesees", date, "sommeil", sl !== null ? fmtHours(sl) : p.sommeil, 'id="sl-' + date + '" class="n" placeholder="ex. 7 h 30"') + '</label><div class="stat"><b data-avg="sommeil">' + fmtHours(sw.avg) + '</b><span data-avg="sommeil-n">' + sleepLabel(sw) + "</span></div></div>" +
-    '<p class="tiny muted">Ex. 7 h 30 ou 7,5. À noter chaque matin, même les jours de repos.</p></div>';
+  return '<div class="sheet morning"><h2>Ce matin</h2><div class="morn-grid">' +
+    '<label class="field" for="kg-' + date + '"><span>Poids à jeun (kg)</span>' + inp("pesees", date, "kg", p.kg, 'id="kg-' + date + '" inputmode="decimal" class="n" placeholder="ex. 76,2"') + '<span class="tiny muted">Semaine : <b data-avg="kg">' + fmt(avg, 2) + "</b></span></label>" +
+    '<label class="field" for="sl-' + date + '"><span>Sommeil (heures)</span>' + inp("pesees", date, "sommeil", sl !== null ? fmtHours(sl) : p.sommeil, 'id="sl-' + date + '" class="n" placeholder="ex. 7 h 30"') + '<span class="tiny muted">Semaine : <b data-avg="sommeil">' + fmtHours(sw.avg) + '</b><span class="sr-only" data-avg="sommeil-n">' + sleepLabel(sw) + "</span></span></label></div>" +
+    '<div class="scale"><div class="scale-q"><span>Qualité du sommeil</span><span class="ends">1 très mauvais, 5 excellent</span></div>' + seg("pesees", date, "sq", [1, 2, 3, 4, 5], p.sq, true) + "</div></div>";
 }
 function addSheet(date, types) {
   var opts = (inBlock(date) ? keysOf(P.sessions) : ["MENSU"]).filter(function (t) { return types.indexOf(t) < 0; });
@@ -742,12 +745,11 @@ function sessionSheet(date, type, w) {
   var h = '<section class="sheet" id="sess-' + esc(id) + '"><div class="sheet-head"><h2>' + esc(s.plan ? s.plan.name : other || !sessionDef(type) || def.custom ? def.name || type : sessionName(type, date)) + "</h2>" + (def.kind === "repos" ? "" : st) + "</div>";
   if (s.pour) h += '<p class="small muted">' + (s.avanceDe ? "Avancée du " + esc(fmtLong(s.avanceDe)) + ", à la place de « " : "À la place de « ") + esc(shortName(s.pour)) + " ».</p>";
   if (s.change && s.smod && s.smod.statut) { CK = null; return h + chgNote(date, type, s, id) + "</section>"; }
-  if (canChange(date, type, def, s)) h += chgLine(date, type, s, id);
+  h += sessBar(date, type, def, s, id, w);
   var smOpen = smk && ((s.smod && s.smod.statut) || (S.smodOpen && S.smodOpen[id]));
   CK = smk ? { kind: def.kind, name: def.name, id: id, smod: !smOpen && !hasData(s) } : null;
   if (smOpen) { var ckh = (def.kind === "tests" || def.kind === "mensu") ? "" : checkin(s, id); CK = null; return h + ckh + '<div data-smod="' + esc(id) + '">' + smodPanel(date, type, def, s, id) + "</div></section>"; }
-  if (smk && !hasData(s) && (def.kind === "tests" || def.kind === "mensu")) h += smodBtn(id);
-  if (def.kind === "muscu" && !hasData(s) && !libreOf(date) && !s.pour) h += '<div class="note info stack"><p><b>Pas à ta salle aujourd\'hui ?</b> Compose une séance avec le matériel que tu as sous la main.</p><div><button type="button" class="btn primary small" data-act="librestart" data-t="' + esc(type) + '">Faire une séance libre</button></div></div>';
+
   if (s.adapte && def.kind !== "course" && (s.adapte.repos || def.kind === "sport")) { CK = null; return h + adapteNote(s, id) + "</section>"; }
   if (def.kind === "muscu") h += adapteNote(s, id) + bodyMuscu(date, def, w, s, id);
   else if (def.kind === "course") h += courseSession(date, def, w, s, id);
@@ -758,13 +760,23 @@ function sessionSheet(date, type, w) {
   CK = null;
   return h + "</section>";
 }
+function ckVals(s) {
+  var c = Object.assign({}, s.checkin || {}), p = s.date && D.pesees[s.date];
+  if (toNum(c.sommeil) === null && p && toNum(p.sq) !== null) c.sommeil = p.sq;
+  return c;
+}
 function checkin(s, id) {
-  var c = s.checkin || {}, h = '<div class="section"><h3>Avant de commencer</h3><p class="small muted">Note chaque point de 1 à 5 : 5, c\'est au mieux.</p>';
-  CHECK.forEach(function (q) { h += scaleQ(id, "checkin." + q.k, q.label, q.lo, q.hi, c[q.k]); if (q.k === "sommeil") h += '<p class="tiny muted">Les heures se notent en haut, dans « Ce matin » ; ici, la qualité du sommeil.</p>'; });
-  var ctx = CK && CK.id === id ? CK : null, r = readinessFor(readiness(c), ctx);
-  if (r && ctx && ctx.smod && r.level === "stop") h += '<div class="note stop stack"><p><b>' + r.title + " (" + fmt(r.avg, 1) + " sur 5).</b> " + r.text + "</p>" + smodBtn(id, "primary") + "</div>";
+  var c = ckVals(s), ctx = CK && CK.id === id ? CK : null, r = readinessFor(readiness(c), ctx), qs = CHECK.filter(function (q) { return q.k !== "sommeil" || toNum((s.checkin || {}).sommeil) !== null || !s.date; });
+  var noSleep = toNum(c.sommeil) === null, h = '<div class="section"><h3>Avant de commencer</h3>';
+  if (r && !(S.ckOpen && S.ckOpen[id])) {
+    h += '<button type="button" class="sumline" data-act="ckopen" data-id="' + esc(id) + '"><span>Forme <b>' + fmt(r.avg, 1) + " sur 5</b></span><span class=\"linkbtn\">Modifier</span></button>";
+    if (r.level !== "ok") h += '<div class="note ' + r.level + (ctx && ctx.smod && r.level === "stop" ? ' stack"><p>' : '">') + "<b>" + r.title + ".</b> " + r.text + (ctx && ctx.smod && r.level === "stop" ? '</p><div><button type="button" class="btn small primary" data-act="chgmenu" data-id="' + esc(id) + '">Changer ou sauter la séance</button></div></div>' : "</div>");
+    return h + "</div>";
+  }
+  qs.forEach(function (q) { if (q.k === "sommeil" && toNum((s.checkin || {}).sommeil) === null) return; h += scaleQ(id, "checkin." + q.k, q.label, q.lo, q.hi, c[q.k]); });
+  if (noSleep) h += '<p class="tiny muted">Qualité du sommeil : à noter en haut, dans « Ce matin ».</p>';
+  if (r && ctx && ctx.smod && r.level === "stop") h += '<div class="note stop stack"><p><b>' + r.title + " (" + fmt(r.avg, 1) + " sur 5).</b> " + r.text + '</p><div><button type="button" class="btn small primary" data-act="chgmenu" data-id="' + esc(id) + '">Changer ou sauter la séance</button></div></div>';
   else if (r) h += '<div class="note ' + r.level + '"><b>' + r.title + " (" + fmt(r.avg, 1) + " sur 5).</b> " + r.text + "</div>";
-  if (ctx && ctx.smod && !(r && r.level === "stop")) h += smodBtn(id);
   return h + "</div>";
 }
 function setRows(id, base, rows, n, o) {
@@ -780,6 +792,8 @@ function setRows(id, base, rows, n, o) {
   }
   return h + '</div><div><button type="button" class="btn small quiet" data-act="addset" data-id="' + esc(id) + '" data-base="' + base + "." + n + '">Ajouter une série</button></div>';
 }
+function ech0(e) { return !!(e.ech && echelleOf(exCat(e))); }
+function sameLoad(txt, v) { var n = nums(String(txt).replace(/,/g, ".")); return v !== null && v !== undefined && n.length > 0 && n.some(function (x) { return Math.abs(x - v) < 0.01; }) && n.length === 1; }
 function bodyMuscu(date, def, w, s, id) {
   var h = "";
   if (s.arret && s.arret.motif) h += '<div class="note warn"><b>Séance terminée plus tôt</b> (' + esc(motifLabel(MOTIFS_ARRET, s.arret.motif)) + "). Les exercices non notés comptent comme non faits.</div>";
@@ -787,9 +801,8 @@ function bodyMuscu(date, def, w, s, id) {
   if (ld) h += '<div class="note info stack"><p><b>' + esc(ld.name) + " très dur hier.</b> " + esc(ld.texte || "Règle de ton programme : une série de moins par exercice, mêmes charges.") + '</p><div><button type="button" class="linkbtn" data-act="toggle" data-col="seances" data-id="' + esc(id) + '" data-path="garderSeries">Garder toutes les séries</button></div></div>';
   else if (ldOff) h += '<div class="note info stack"><p>Toutes les séries gardées malgré la séance très dure d\'hier.</p><div><button type="button" class="linkbtn" data-act="toggle" data-col="seances" data-id="' + esc(id) + '" data-path="garderSeries">Appliquer la règle : une série de moins</button></div></div>';
   h += checkin(s, id);
-  h += '<div class="section">' + limBox(s, id, true) + "</div>";
-  var r = readiness(s.checkin), light = r && r.level === "stop";
-  h += '<div class="hr"></div><div class="section"><h3>Exercices</h3><p class="small muted">Note pour chaque série la charge, les répétitions faites et ton RIR ressenti (répétitions que tu aurais encore pu faire). « = prévu » remplit la série avec la cible.</p></div>';
+  var r = readiness(ckVals(s)), light = r && r.level === "stop";
+  h += '<div class="hr"></div><div class="section"><div class="h3row"><h3>Exercices</h3><button type="button" class="aide-btn" data-act="aide" data-k="ex" aria-expanded="' + !!(S.aide && S.aide.ex) + '" aria-label="Comment noter">?</button></div>' + (S.aide && S.aide.ex ? '<p class="small muted">Note pour chaque série la charge, les répétitions faites et ton RIR ressenti (répétitions que tu aurais encore pu faire). « = prévu » remplit la série avec la cible.</p>' : "") + "</div>";
   var items = s.plan ? s.plan.ex.map(function (x) { return { e: x, p: x.p }; }) : def.ex.map(function (e) { return { e: e, p: presc(e, w) }; });
   items.forEach(function (it) {
     var e = it.e, p = it.p; if (!p) return;
@@ -797,9 +810,17 @@ function bodyMuscu(date, def, w, s, id) {
     var rows = (s.sets && s.sets[e.id]) || {}, has = rowsOk(rows).length > 0, n = Math.max(planned, keysOf(rows).length);
     var rirT = (light ? p.rirN + 1 : p.rirN) + (ad.facile ? 2 : 0), mod = (s.mods || {})[e.id];
     var tag = mod ? (mod.statut === "saute" ? '<span class="state warn">Sauté</span>' : '<span class="state alt">Remplacé</span>') : (e.ss ? '<span class="ss">' + esc(e.ss) + "</span>" : "");
-    h += '<div class="ex"><div class="ex-title"><h3><span class="ex-code">' + esc(e.code || e.id) + "</span>" + esc(e.name) + "</h3>" + tag + "</div>";
+    var ekey = id + "|" + e.id, rp0 = s.remp && s.remp[e.id], doneEx = mod ? (mod.statut === "saute" || (rp0 && rowsN(rp0.sets) >= planned)) : rowsN(rows) >= planned;
+    if (doneEx && !(S.exOpen && S.exOpen[ekey])) {
+      var sumT = mod && mod.statut === "saute" ? "Sauté" + (mod.motif ? " (" + motifLabel(MOTIFS_EX, mod.motif).toLowerCase() + ")" : "") : mod ? (rp0 ? (rempCat(rp0) && CAT[rempCat(rp0)] ? CAT[rempCat(rp0)].n : rp0.nom || "Remplacé") + " : " + rowsTxt(rp0.sets) : "Remplacé") : rowsTxt(rows);
+      var rirs = valuesOf(mod ? (rp0 && rp0.sets) || {} : rows).map(function (x) { return toNum(x && x.rir); }).filter(function (x) { return x !== null; });
+      h += '<div class="ex ex-closed"><button type="button" class="ex-sum" data-act="exopen" data-k="' + esc(ekey) + '"><span class="ex-code">' + esc(e.code || e.id) + '</span><span class="grow"><b>' + esc(e.name) + '</b><span class="small muted">' + esc(sumT + (rirs.length ? " · RIR " + rirs.map(function (x) { return fmt(x); }).join(", ") : "")) + '</span></span><span class="tick" aria-hidden="true">' + (mod && mod.statut === "saute" ? "–" : "✓") + "</span></button></div>";
+      return;
+    }
+    h += '<div class="ex"><div class="ex-title"><h3><span class="ex-code">' + esc(e.code || e.id) + "</span>" + esc(e.name) + "</h3>" + tag + (doneEx ? '<button type="button" class="linkbtn" data-act="exopen" data-k="' + esc(ekey) + '">Replier</button>' : "") + "</div>";
+    var ca0 = !mod && !ech0(e) && !s.plan && !has ? chargeAdvice(e, p, date) : null, dayLoad = ca0 ? (s.chg && toNum(s.chg[e.id]) !== null ? toNum(s.chg[e.id]) : ca0.load) : sg ? sg.load : null;
     h += '<div class="stats"><div class="stat"><b>' + planned + " × " + esc(p.reps) + '</b><span>séries × reps</span></div>' +
-      (p.load ? '<div class="stat"><b>' + esc(p.load) + '</b><span>charge prévue</span></div>' : "") +
+      (dayLoad !== null && dayLoad !== undefined ? '<div class="stat"><b>' + esc(loadLabel(e, dayLoad)) + '</b><span>charge du jour</span></div>' : p.load ? '<div class="stat"><b>' + esc(p.load) + '</b><span>charge prévue</span></div>' : "") +
       '<div class="stat"><b>' + esc(light || ad.facile ? fmt(rirT) : p.rir) + '</b><span>RIR visé</span></div>' +
       '<div class="stat"><b>' + esc(p.rest || e.rest) + '</b><span>repos</span></div></div>';
     if (s.lim && p.load && !e.bw && !e.time && !has) h += '<p class="small muted">Charge prévue pas possible aujourd\'hui ? Prends la plus lourde que tu as et fais plus de répétitions, au même RIR.</p>';
@@ -813,7 +834,7 @@ function bodyMuscu(date, def, w, s, id) {
     } else if (!mod) {
       var ca = !s.plan && !has ? chargeAdvice(e, p, date) : null;
       if (ca) { h += chargeNote(ca, e, p, s, id); sg = { load: s.chg && toNum(s.chg[e.id]) !== null ? toNum(s.chg[e.id]) : ca.load, src: "" }; }
-      else h += sg ? '<p class="advice">Charge conseillée : ' + esc(loadLabel(e, sg.load)) + ' <span class="muted">(' + esc(sg.src) + ")</span></p>" : '<p class="advice">Choisis la charge au RIR visé, puis note-la.</p>';
+      else h += sg ? (/^d'après/.test(sg.src) ? '<p class="tiny muted">' + esc((p.load && !sameLoad(p.load, sg.load) ? "Prévue : " + p.load + ", ajustée " : "D") + sg.src.replace(/^d/, p.load && !sameLoad(p.load, sg.load) ? "d" : "")).replace(/\.?$/, ".") + "</p>" : "") : '<p class="advice">Choisis la charge au RIR visé, puis note-la.</p>';
       if (e.note) h += '<p class="small muted">' + esc(e.note) + "</p>";
       h += setRows(id, "sets." + e.id, rows, n, { head: e.bw || e.time ? "Lest (kg)" : "Charge (kg)", load: sg ? sg.load : null, reps: p.repsN, rir: rirT, repsHead: e.time ? "Sec." : "" });
       h += '<div><button type="button" class="btn small quiet" data-act="modopen" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Sauté ou remplacé</button></div>';
@@ -911,7 +932,7 @@ function modPanel(e, p, s, id, mod, planned, rirT, date) {
 }
 function arretBlock(s, id) {
   var a = s.arret;
-  if (!a) return '<div><button type="button" class="btn" data-act="arretopen" data-id="' + esc(id) + '">Séance terminée plus tôt</button></div>';
+  if (!a) return "";
   var h = '<div class="panel"><h3>Séance terminée plus tôt</h3><div class="scale"><div class="scale-q"><span>Pourquoi ?</span></div>' + seg("seances", id, "arret.motif", MOTIFS_ARRET, a.motif) + "</div>";
   if (a.motif === "douleur") {
     h += '<div class="scale"><div class="scale-q"><span>Où ?</span></div>' + zones(id, "arret.zone", a.zone) + "</div>";
@@ -925,10 +946,13 @@ function bilan(s, id, full, o) {
   var b = s.bilan || {}, h = '<div class="section"><h3>' + (full ? "Après la séance" : "Bilan") + "</h3>";
   o = o || {};
   if (full) h += scaleQ(id, "bilan.rpe", "Difficulté globale de la séance", "très facile", "maximale", b.rpe, 10);
-  if (o.duree) h += '<label class="field"><span>Durée de la séance (min), facultatif</span>' + inp("seances", id, "duree", s.duree, 'inputmode="numeric"') + '</label><p class="tiny muted">La durée sert seulement à additionner musculation, sport et cardio dans la charge de la semaine.</p>';
+  if (o.duree) h += '<label class="field"><span>Durée de la séance (min), facultatif</span>' + inp("seances", id, "duree", s.duree, 'inputmode="numeric"') + "</label>";
   if (o.charge) h += '<div data-live="' + esc(id) + '" data-kind="charge">' + chargeLine(s) + "</div>";
-  h += '<div class="scale"><div class="scale-q"><span>Douleurs (pas les courbatures)</span></div>' + zones(id, "bilan.douleurs", b.douleurs) + "</div>";
-  h += '<label class="field"><span>Remarques</span>' + txt("seances", id, "bilan.note", b.note, "Facultatif : sensations, exercice à changer, machine prise…") + "</label>";
+  var plus = (b.douleurs && keysOf(b.douleurs).some(function (k) { return b.douleurs[k]; })) || b.note || (S.bilPlus && S.bilPlus[id]);
+  if (plus) {
+    h += '<div class="scale"><div class="scale-q"><span>Douleurs (pas les courbatures)</span></div>' + zones(id, "bilan.douleurs", b.douleurs) + "</div>";
+    h += '<label class="field"><span>Remarques</span>' + txt("seances", id, "bilan.note", b.note, "Facultatif : sensations, exercice à changer, machine prise…") + "</label>";
+  } else h += '<div><button type="button" class="linkbtn" data-act="bilplus" data-id="' + esc(id) + '">Ajouter une douleur ou une remarque</button></div>';
   return h + "</div>";
 }
 /* ---------- Séance libre (hors salle) ---------- */
@@ -1824,8 +1848,8 @@ function chargeText(mon) {
 function viewSemaine() {
   var mon = S.mon, sun = addDays(mon, 6), blk = blockWeek(mon), w = blk ? weekOf(mon) : null;
   var id = blk ? weekDocId(w) : "L-" + mon, wd = D.semaines[id] || {}, h = "";
-  h += '<div class="daynav"><button type="button" class="btn small" data-act="week" data-d="-1" aria-label="Semaine précédente">Précédente</button><h1>' + (blk ? "Semaine " + w : "Semaine du " + esc(parse(mon).getDate() + " " + parse(mon).toLocaleDateString("fr-FR", { month: "short" }).replace(/\.$/, ""))) + '</h1><button type="button" class="btn small" data-act="week" data-d="1" aria-label="Semaine suivante">Suivante</button></div>';
-  h += '<p class="small muted">Du ' + esc(fmtLong(mon)) + " au " + esc(fmtLong(sun)) + (blk && P.deload && P.deload.indexOf(w) >= 0 ? ", semaine de décharge" : "") + "." + (!blk && P ? " En dehors du bloc : séances libres." : "") + "</p>";
+  h += weekNavHtml(mon, "week") + '<h1 class="sr-only">' + (blk ? "Semaine " + w : "Semaine du " + esc(fmtShort(mon))) + "</h1>";
+  if (!blk && P) h += '<p class="small muted">En dehors du bloc : séances libres.</p>';
   var cur = weekAvg(mon), prev = weekAvg(addDays(mon, -7)), sports = valuesOf(D.seances).filter(function (s) { return s.date >= mon && s.date <= sun && s.intensite; });
   var sheet = '<div class="sheet">';
   if (blk && versionKeys().length > 1 && !autoOn()) sheet += '<div class="scale"><div class="scale-q"><span>Organisation de la semaine</span></div>' + seg("semaines", id, "version", versionKeys().map(function (k) { return { v: k, l: P.versions[k].label }; }), wd.version) + "</div>";
@@ -1852,19 +1876,32 @@ function viewSemaine() {
     h += '<button type="button" class="wrow' + (d === todayStr() ? " today" : "") + '" data-act="goto" data-date="' + d + '"><span class="d">' + esc(fmtDayName(d)) + " " + parse(d).getDate() + "</span><span>" + esc(label) + '</span><span class="tick' + (done ? " done" : "") + '" aria-label="' + (done ? "fait" : "à faire") + '"></span></button>';
   }
   h += "</div></div>";
-  h += weekVolSheet(mon);
   h += weekCardioSheets(mon);
   h += '<section class="sheet"><h2>Bilan de la semaine</h2>';
   if (alertOn("B") && mon <= todayStr()) { var fw = fatigueReasons(sun < todayStr() ? sun : todayStr()); if (fw.list.length) h += '<div class="note warn"><b>Signes de fatigue.</b> ' + esc(fw.list.join(" ")) + "</div>"; }
-  h += '<div class="scale"><div class="scale-q"><span>Fatigue générale</span><span class="ends">1 en forme, 10 épuisé</span></div>' + seg("semaines", id, "fatigue", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], wd.fatigue, true) + "</div>";
+  h += weekBilanFields(id, wd);
   if (sw.n) {
     h += '<div class="section"><div class="row spread"><span>Sommeil moyen par nuit</span><b class="num">' + fmtHours(sw.avg) + '</b></div><p class="tiny muted">Calculé avec ' + (sw.n > 1 ? "les " + sw.n + " nuits notées" : "la nuit notée") + ' le matin dans Aujourd\'hui.</p>' +
       '<details><summary class="small">Détail des nuits</summary><dl class="kv">' + sw.nights.map(function (n) { return "<dt>" + esc(fmtDayName(n.date) + " " + parse(n.date).getDate()) + "</dt><dd>" + esc(fmtHours(n.h)) + "</dd>"; }).join("") + "</dl></details></div>";
-  } else h += '<label class="field"><span>Sommeil moyen par nuit (heures), si tu n\'as noté aucune nuit</span>' + inp("semaines", id, "sommeil", wd.sommeil, 'inputmode="decimal" placeholder="ex. 7,5"') + "</label>";
-  h += '<label class="field"><span>Douleurs, même légères</span>' + txt("semaines", id, "douleurs", wd.douleurs, "Épaules, genoux, coudes, cou…") + "</label>";
-  h += '<label class="field"><span>Exercices aimés, détestés ou machines indisponibles</span>' + txt("semaines", id, "exercices", wd.exercices, "Facultatif") + "</label></section>";
+  }
+  h += "</section>";
   h += claudeSheet("semaine");
   return h;
+}
+function weekBilanFields(id, wd) {
+  var h = '<div class="scale"><div class="scale-q"><span>Fatigue générale</span><span class="ends">1 en forme, 10 épuisé</span></div>' + seg("semaines", id, "fatigue", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], wd.fatigue, true) + "</div>";
+  if (wd.douleurs) h += '<label class="field"><span>Douleurs</span>' + txt("semaines", id, "douleurs", wd.douleurs, "") + "</label>";
+  return h + '<label class="field"><span>Commentaire</span>' + txt("semaines", id, "exercices", wd.exercices, "Facultatif : douleurs, exercices aimés ou détestés, machines indisponibles…") + "</label>";
+}
+/* Le dimanche (et le lundi pour la semaine écoulée), le bilan de la semaine s'affiche dans Aujourd'hui */
+function weekBilanPrompt(date) {
+  if (!P || date !== todayStr()) return "";
+  var d = dow(date), mon = d === 6 ? mondayOfDate(date) : d === 0 ? addDays(mondayOfDate(date), -7) : null;
+  if (!mon || !blockWeek(mon)) return "";
+  var w = weekOf(mon), id = weekDocId(w), wd = D.semaines[id] || {};
+  if (toNum(wd.fatigue) !== null && S.bilSemOpen !== id) return "";
+  S.bilSemOpen = id;
+  return '<section class="sheet"><div class="sheet-head"><h2>Bilan de la semaine ' + w + '</h2></div><p class="small muted">Deux questions, pour ton coach et pour ajuster la suite.</p>' + weekBilanFields(id, wd) + "</section>";
 }
 function countDone(from, to) { return valuesOf(D.seances).filter(function (s) { return s.date >= from && s.date <= to && s.type !== "REPOS" && realData(s); }).length; }
 
@@ -1882,7 +1919,7 @@ function viewProgres() {
   h += '<section class="sheet"><h2>Poids</h2>' + (weights.length ? chart([{ pts: weights, cls: "s-steel", dots: true, line: false, soft: true }, { pts: avgs, cls: "s-plate", dots: true, line: true }], { unit: "kg", ref: P && P.poidsMax ? [{ y: P.poidsMax, label: fmt(P.poidsMax) + " kg, plafond" }] : [] }) +
     '<div class="legend"><span><i class="k-steel"></i>pesées</span><span><i class="k-plate"></i>moyenne de la semaine</span></div>' : '<p class="small muted">Pas encore de pesée. Note ton poids chaque matin dans Aujourd\'hui.</p>') + "</section>";
   h += forceSheet();
-  h += cumulVolSheet();
+  h += volumeSheet();
   var list = valuesOf(D.seances).filter(hasData).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 40);
   h += mensuSheet();
   h += '<section class="sheet"><h2>Séances notées</h2><div class="log">' + (list.length ? list.map(logItem).join("") : '<p class="small muted">Aucune séance notée pour l\'instant.</p>') + "</div></section>";
@@ -1912,7 +1949,7 @@ function mensuSheet() {
   return h + '<p class="tiny muted">Mesure toujours le matin à jeun, avant l\'entraînement, au même endroit et de la même façon. Une courbe apparaît dès la deuxième mesure.</p></section>';
 }
 function logItem(s) {
-  var def = sessionDef(s.type), r = readiness(s.checkin), b = s.bilan || {}, chips = [], isLib = s.type === LIBRE, isC = isCardioType(s.type);
+  var def = sessionDef(s.type), r = readiness(ckVals(s)), b = s.bilan || {}, chips = [], isLib = s.type === LIBRE, isC = isCardioType(s.type);
   if (toNum(s.duree)) chips.push('<span class="state">' + esc(fmtDur(toNum(s.duree))) + "</span>");
   if (isLib) { chips.push('<span class="state alt">hors salle</span>'); var nx = (s.liste || []).length; if (nx) chips.push('<span class="state">' + nx + " exercice" + (nx > 1 ? "s" : "") + "</span>"); }
   if (r) chips.push('<span class="state ' + (r.level === "ok" ? "done" : "warn") + '">forme ' + fmt(r.avg, 1) + "</span>");
@@ -1993,7 +2030,7 @@ function volBar(label, done, plan, mx, ref, big) {
     '</span><span class="v"><b>' + fmt(done) + "</b>" + (noPlan ? "" : " / " + fmt(plan)) + "</span></div>";
 }
 function volSheet(o) {
-  var view = D.vue && D.vue[o.key] === "g" ? "g" : "m", done = o.done, plan = o.plan, h = '<section class="sheet"><div class="titled"><h2>' + esc(o.title) + '</h2><p class="small muted">' + esc(o.sub) + "</p></div>";
+  var view = D.vue && D.vue[o.key] === "g" ? "g" : "m", done = o.done, plan = o.plan, h = '<section class="sheet"><div class="titled"><h2>' + esc(o.title) + '</h2><p class="small muted">' + esc(o.sub) + "</p></div>" + (o.extra || "");
   h += '<div class="seg" role="group"><button type="button" data-act="volvue" data-k="' + o.key + '" data-v="m" aria-pressed="' + (view === "m") + '">Par muscle</button><button type="button" data-act="volvue" data-k="' + o.key + '" data-v="g" aria-pressed="' + (view === "g") + '">Par groupe</button></div><div class="vol">';
   function top(vals, extra) { var m = Math.max.apply(null, vals.concat([extra || 0, 1])), step = m <= 20 ? 5 : 10; return Math.ceil(m / step) * step; }
   if (view === "m") {
@@ -2016,18 +2053,24 @@ function weekVolSheet(mon) {
   var sun = addDays(mon, 6), blk = blockWeek(mon);
   return volSheet({ key: "volSem", title: "Volume de la semaine", sub: blk ? "Séries de travail par muscle, faites et prévues par le programme." : "Séries de travail par muscle.", done: doneVol(mon, sun), plan: blk ? plannedVol(mon, sun) : null, ref: 10, refLabel: "repère : 10 séries" });
 }
-function cumulVolSheet() {
+function volumeSheet() {
+  var per = D.vue && D.vue.volPer === "sem" ? "sem" : "bloc";
+  var seg2 = '<div class="seg" role="group" aria-label="Période"><button type="button" data-act="volper" data-v="sem" aria-pressed="' + (per === "sem") + '">Cette semaine</button><button type="button" data-act="volper" data-v="bloc" aria-pressed="' + (per === "bloc") + '">' + (P ? "Depuis le début du bloc" : "Depuis le début") + "</button></div>";
+  if (per === "sem") { var mon = mondayOfDate(todayStr()), sun = addDays(mon, 6), blk = blockWeek(mon); return volSheet({ key: "volCum", title: "Volume", sub: "Séries de travail du " + fmtShort(mon) + " au " + fmtShort(sun).replace(/\.$/, "") + (blk ? ", faites et prévues par le programme." : "."), extra: seg2, done: doneVol(mon, sun), plan: blk ? plannedVol(mon, sun) : null, ref: 10, refLabel: "repère : 10 séries" }); }
+  var x = cumulVolSheet(seg2); return x;
+}
+function cumulVolSheet(seg2) {
   var today = todayStr();
   if (!P) {
     var first = valuesOf(D.seances).filter(hasData).map(function (s) { return s.date; }).sort()[0];
     if (!first) return '<section class="sheet"><h2>Volume depuis ta première séance</h2><p class="small muted">Le cumul commence à ta première séance notée.</p></section>';
     var nw = Math.floor(diffDays(today, mondayOfDate(first)) / 7) + 1;
-    return volSheet({ key: "volCum", title: "Volume depuis ta première séance", sub: "Séries de travail cumulées du " + fmtShort(first) + " au " + fmtShort(today).replace(/\.$/, "") + ".",
+    return volSheet({ key: "volCum", extra: seg2, title: "Volume", sub: "Séries de travail cumulées du " + fmtShort(first) + " au " + fmtShort(today).replace(/\.$/, "") + ".",
       done: doneVol(first, today), plan: null, ref: 10 * nw, refLabel: "repère : 10 séries × " + nw + " semaine" + (nw > 1 ? "s" : "") });
   }
   if (today < P.debut) return '<section class="sheet"><h2>Volume depuis le début du bloc</h2><p class="small muted">Le cumul commence le ' + esc(fmtLong(P.debut)) + ".</p></section>";
   var to = today > lastDay() ? lastDay() : today, n = Math.min(P.semaines, weekOf(to));
-  return volSheet({ key: "volCum", title: "Volume depuis le début du bloc", sub: "Séries de travail cumulées du " + fmtShort(P.debut) + " au " + fmtShort(to).replace(/\.$/, "") + ". Prévu : ce que le programme prévoyait jusqu'à ce jour.",
+  return volSheet({ key: "volCum", extra: seg2, title: "Volume", sub: "Séries de travail cumulées du " + fmtShort(P.debut) + " au " + fmtShort(to).replace(/\.$/, "") + ". Prévu : ce que le programme prévoyait jusqu'à ce jour.",
     done: doneVol(P.debut, to), plan: plannedVol(P.debut, to), ref: 10 * n, refLabel: "repère : 10 séries × " + n + " semaine" + (n > 1 ? "s" : "") });
 }
 function progOrder(id) {
@@ -2154,8 +2197,7 @@ var RUBS = [
   { g: "Programme", k: "prog", t: "Mon programme" }, { k: "creer", t: "Créer un programme", d: "Musculation, course ou mixte" },
   { g: "Affichage", k: "apparence" },
   { g: "Entraînement", k: "planning", t: "Planning de la semaine", d: "" },
-  { g: "Profil", k: "profil", t: "Profil cardio", d: "Âge, fréquence cardiaque" }, { k: "disc", t: "Disciplines", d: "Activités cardio proposées" },
-  { k: "alertes", t: "Alertes de surmenage", d: "Règle des 10 %, fatigue" }, { k: "courbes", t: "Courbes de force", d: "Exercices suivis dans Progrès" },
+  { k: "profil", t: "Profil et alertes", d: "Fréquence cardiaque, disciplines, alertes de surmenage" },
   { g: "Données", k: "sauv", t: "Sauvegarde", d: "Exporter ou restaurer" }, { k: "ecran", t: "Écran d'accueil", d: "Installer l'application" },
   { k: "donnees", t: "Tes données", d: "Ce qui reste sur ce téléphone" }, { k: "effacer", t: "Tout effacer", d: "Supprime tout sur ce téléphone", cls: "danger" }
 ];
@@ -2190,7 +2232,7 @@ function rubBody(k) {
     case "prog": return reglProg();
     case "creer": return reglCreer();
     case "planning": return planSheetReglage();
-    case "profil": return noH2(profilSheet());
+    case "profil": return '<h3 class="rub-h">Profil cardio</h3>' + noH2(profilSheet()) + '<h3 class="rub-h">Disciplines</h3>' + noH2(sportsSheet()) + '<h3 class="rub-h">Alertes de surmenage</h3>' + noH2(alertesSheet());
     case "disc": return noH2(sportsSheet());
     case "alertes": return noH2(alertesSheet());
     case "courbes": return noH2(courbesReglage()) || '<p class="small muted">Les exercices à suivre apparaissent ici après ta première séance de musculation notée.</p>';
@@ -3581,9 +3623,9 @@ function adapteNote(s, id) {
 }
 function fatigueReasons(date) {
   var thr = alertThr(), out = { list: [], pain: false };
-  var checks = valuesOf(D.seances).filter(function (s) { return s.date <= date && s.date > addDays(date, -28) && readiness(s.checkin); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var checks = valuesOf(D.seances).filter(function (s) { return s.date <= date && s.date > addDays(date, -28) && readiness(ckVals(s)); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   if (checks.length >= 5) {
-    var last2 = checks.slice(-2).map(function (s) { return readiness(s.checkin).avg; }), early = checks.slice(0, -2).map(function (s) { return readiness(s.checkin).avg; }), m = avg(early);
+    var last2 = checks.slice(-2).map(function (s) { return readiness(ckVals(s)).avg; }), early = checks.slice(0, -2).map(function (s) { return readiness(ckVals(s)).avg; }), m = avg(early);
     if (last2.every(function (x) { return x < m - thr.q; })) out.list.push("Ton questionnaire « Avant de commencer » est à " + fmt(last2[1], 1) + " sur 5 pour la 2e séance de suite (ta moyenne : " + fmt(m, 1) + ").");
   }
   var recent = [], before = [];
@@ -3897,14 +3939,14 @@ function autoTodayNote(date, types) {
   if (t && t !== "__done" && !doneTypes(date).length && !isReplaced(date, t) && !(seance(date, t) && seance(date, t).pour)) {
     var flexT = flexTypes()[0], isFlex = t === flexT, why = isFlex ? "" : whyToday(date, t);
     var label = pj.choix ? "Choisie par toi" + (pj.force ? ", malgré le conseil" : "") : (!isFlex && flexAsk(date) && !pj.sambo ? "Proposée si pas de " + esc((P.sessions[flexT] || {}).name || "sport").toLowerCase() : "Proposée aujourd'hui");
-    h += '<div class="note info stack"><p><b>' + esc(shortName(t)) + " : " + label + ".</b>" + (why ? " Pourquoi : " + esc(why) : "") + '</p><div><button type="button" class="linkbtn" data-act="autreseance">Choisir une autre séance</button>' + (pj.choix ? ' <button type="button" class="linkbtn" data-act="autreraz">Revenir à la proposition</button>' : "") + "</div></div>";
+    h += '<div class="note info stack"><p><b>' + esc(shortName(t)) + " : " + label + ".</b>" + (why ? " Pourquoi : " + esc(why) : "") + '</p><div>' + (pj.choix ? ' <button type="button" class="linkbtn" data-act="autreraz">Revenir à la proposition</button>' : "") + "</div></div>";
   } else if (!t && !doneTypes(date).length && !dayActual(date)) {
     h += '<div class="note ok stack"><p><b>' + (flexUnknown(date) ? "Si pas de " + esc(P.sessions[flexTypes()[0]].name.toLowerCase()) + " ce soir : repos conseillé." : "Repos conseillé aujourd\'hui.") + "</b> " + (pj.choix === "REPOS" ? "Tu l'as choisi." : "C'est ce qui laisse le plus de place aux séances qui restent, en respectant la récupération.") + '</p><div><button type="button" class="linkbtn" data-act="autreseance">Choisir une séance quand même</button></div></div>';
   }
   if (wp.left.length) {
     var lt = uniqT(wp.left).filter(function (x) { return !(P.sessions[x] && P.sessions[x].kind === "sport"); });
-    if (lt.length) h += '<div class="note warn stack"><p><b>' + esc(lt.map(shortName).join(", ")) + (lt.length > 1 ? " ne rentrent" : " ne rentre") + " plus cette semaine.</b> Il ne reste pas assez de jours en respectant les temps de récupération et un jour de repos. Conseil : " + (lt.length > 1 ? "elles sont abandonnées" : "elle est abandonnée") + ", la semaine prochaine repart normalement.</p><div class=\"row\">" +
-      lt.map(function (x) { return '<button type="button" class="btn small quiet" data-act="forcer" data-t="' + esc(x) + '">Faire ' + esc(shortName(x)) + " aujourd'hui quand même</button>"; }).join("") + "</div></div>";
+    if (lt.length) h += '<div class="note warn stack"><p><b>' + esc(lt.map(shortName).join(", ")) + (lt.length > 1 ? " ne rentrent" : " ne rentre") + " plus cette semaine.</b> Il ne reste pas assez de jours en respectant les temps de récupération et un jour de repos. Conseil : " + (lt.length > 1 ? "elles sont abandonnées" : "elle est abandonnée") + ", la semaine prochaine repart normalement." + (t && t !== "__done" ? " Pour la faire aujourd'hui quand même : « Changer », sur la séance du jour.</p></div>" : "</p><div class=\"row\">" +
+      lt.map(function (x) { return '<button type="button" class="btn small quiet" data-act="forcer" data-t="' + esc(x) + '">Faire ' + esc(shortName(x)) + " aujourd'hui quand même</button>"; }).join("") + "</div></div>");
   }
   return h;
 }
@@ -4182,6 +4224,61 @@ function smodPretDialog(date, type, id) {
     var el = document.getElementById(s.smod.par.ref === LIBRE ? "libre" : "c-" + s.smod.par.ref); if (el) el.scrollIntoView({ block: "start" });
   }, true);
 }
+/* ================= « Changer » : une seule entrée pour tout ce qui modifie la séance prévue ================= */
+function sessCount(def, s, w) {
+  if (!def || def.kind !== "muscu") return "";
+  var items = s.plan ? s.plan.ex.map(function (x) { return { e: x, p: x.p }; }) : (def.ex || []).map(function (e) { return { e: e, p: presc(e, w) }; });
+  var n = 0, ex = 0, done = 0;
+  items.forEach(function (it) { if (!it.p || !it.p.sets) return; ex++; n += it.p.sets; done += rowsN(s.sets && s.sets[it.e.id]); var rp = s.remp && s.remp[it.e.id]; if (rp) done += rowsN(rp.sets); });
+  return done ? done + " série" + (done > 1 ? "s" : "") + " notée" + (done > 1 ? "s" : "") + " sur " + n : ex + " exercices · " + n + " séries";
+}
+function sessBar(date, type, def, s, id, w) {
+  if (s.smod && s.smod.statut) return "";
+  var can = smodKind(date, type, def, s) || def.kind === "muscu";
+  var info = sessCount(def, s, w), h = "";
+  if (can || info) h += '<div class="sess-bar"><span class="small muted grow">' + esc(info) + "</span>" + (can ? '<button type="button" class="btn small" data-act="chgmenu" data-id="' + esc(id) + '">Changer</button>' : "") + "</div>";
+  if (s.lim) h += '<div class="note info stack"><p><b>Charges limitées aujourd\'hui.</b> La séance compte comme faite, mais pas dans tes courbes de force ni pour les charges conseillées.</p><div><button type="button" class="linkbtn" data-act="toggle" data-col="seances" data-id="' + esc(id) + '" data-path="lim">Retirer</button></div></div>';
+  return h;
+}
+function changerSheet(id) {
+  var us = id.lastIndexOf("_"), date = id.slice(0, us), type = id.slice(us + 1), s = seance(date, type) || {}, def = sessionDef(type) || defOf(s);
+  if (!def) return;
+  var smk = smodKind(date, type, def, s), started = hasData(s) && !(s.smod && s.smod.statut), today = date === todayStr(), nm = shortName(type), items = [];
+  if (started) {
+    if (canChange(date, type, def, s)) items.push(["chg", "Passer à une autre séance", "Les séries déjà notées sont gardées ou effacées, au choix."]);
+    if (def.kind === "muscu" && !(s.arret && s.arret.motif)) items.push(["arret", "Terminer plus tôt", "Les exercices non notés comptent comme non faits."]);
+  } else {
+    if (smk === "both" && autoOn() && today && inBlock(date)) items.push(["autre", "Faire une autre séance du programme", "Le carnet indique celles qui sont conseillées aujourd'hui."]);
+    else if (smk === "both") items.push(["prog", "Faire une autre séance du programme", "Avancer une séance de la semaine, ou la faire en plus."]);
+    if (def.kind === "muscu" && !libreOf(date)) items.push(["libre", "Séance libre", "Hors de ta salle, avec le matériel que tu as."]);
+    if (smk === "both") items.push(["pret", "Séance prête de l'application", "Full body, haut et bas, course, vélo ou natation, selon ton matériel."]);
+    if (smk === "both") items.push(["sport", "Autre sport ou mobilité", "Foot, vélo, étirements… : compte dans ta charge de la semaine."]);
+    if (smk) items.push(["saute", today || date > todayStr() ? "Sauter la séance" : "Séance non faite", "Elle compte comme sautée ; le programme ne bouge pas."]);
+  }
+  var h = '<h2 id="dlg-t">Changer la séance</h2><p class="small muted">' + esc(sessionName(type, date)) + (started ? ", déjà commencée." : ".") + '</p><div class="pick-list">';
+  items.forEach(function (x) { h += '<button type="button" class="pick" data-sh="' + x[0] + '"><span><b>' + esc(x[1]) + '</b><span class="small">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; });
+  h += "</div>";
+  if (def.kind === "muscu") h += '<button type="button" role="checkbox" aria-checked="' + !!s.lim + '" class="chk-item" data-sh="lim"><span class="box" aria-hidden="true"></span><span class="grow"><b>Charges limitées aujourd\'hui</b><span class="small muted">Sans ton matériel habituel : la séance compte, mais pas dans tes courbes de force ni pour les charges conseillées.</span></span></button>';
+  h += '<div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>';
+  openSheet(h, function (b, close) {
+    var a = b.dataset.sh, x;
+    if (a === "cancel") { close(); return; }
+    if (a === "lim") { x = seance(date, type, true); if (x.lim) delete x.lim; else x.lim = true; persist(); render(); b.setAttribute("aria-checked", !!x.lim); return; }
+    close();
+    if (a === "chg") return chgSheet(date, type);
+    if (a === "autre") return autreSheet(date);
+    if (a === "libre") return libreDialog(date, type);
+    x = seance(date, type, true);
+    if (a === "arret") { x.arret = { ouvert: true }; persist(); render(); var ar = document.querySelector("#sess-" + CSS.escape(id) + " .panel"); if (ar) ar.scrollIntoView({ block: "center" }); return; }
+    smodCleanup(date, x);
+    if (a === "saute") x.smod = { statut: "saute" };
+    else if (a === "prog") x.smod = { statut: "remplace" };
+    else if (a === "sport") x.smod = { statut: "remplace", par: { k: "sport" } };
+    else if (a === "pret") { x.smod = { statut: "remplace", par: {} }; persist(); smodPretDialog(date, type, id); return; }
+    S.smodOpen = S.smodOpen || {}; S.smodOpen[id] = true; persist(); render();
+    var el = document.getElementById("sess-" + id); if (el) el.scrollIntoView({ block: "start" });
+  }, true);
+}
 /* ================= Changer de séance en cours =================
    Séance du jour déjà commencée : on passe à une autre séance du programme
    ou à une séance libre. Les séries notées sont reprises ou effacées ;
@@ -4434,7 +4531,7 @@ function summarize(s) {
   var parts = [fmtShort(s.date) + " " + (isLib ? "séance libre (" + lieuLabel(s.lieu).toLowerCase() + (s.remplace ? ", remplace " + shortName(s.remplace) : "") + ")" : ci && ci.free ? cardioTitle(s).toLowerCase() : cNew ? (def ? def.short || def.name : "course") + (ci.ctype ? " (" + listLabel(CTYPES, ci.ctype).toLowerCase() + ")" : "") : s.plan ? s.plan.short : def ? def.short || def.name : s.type)];
   if (cNew) { var cs = cardioSummary(s, ci); if (cs) parts.push(cs); }
   if (s.lim) parts.push("charges limitées (matériel de la maison), pas représentative de la force");
-  var r = readiness(s.checkin); if (r) parts.push("forme " + fmt(r.avg, 1) + "/5 (" + CHECK.map(function (q) { return q.k + " " + s.checkin[q.k]; }).join(", ") + ")");
+  var r = readiness(ckVals(s)), cv = ckVals(s); if (r) parts.push("forme " + fmt(r.avg, 1) + "/5 (" + CHECK.map(function (q) { return q.k + " " + cv[q.k]; }).join(", ") + ")");
   if (isLib) (s.liste || []).forEach(function (it) {
     var c = CAT[it.k], rows = valuesOf((s.sets && s.sets[it.u]) || {}).filter(function (x) { return x && (toNum(x.c) !== null || toNum(x.r) || toNum(x.t)); });
     if (!rows.length) return;
@@ -4576,7 +4673,7 @@ function bilName(s) { if (s.type === LIBRE) return "Séance libre"; if (isCardio
 function bilExList(s) { if (s.plan) return s.plan.ex.map(function (x) { return { e: x, p: x.p }; }); var d = defOf(s); return d && d.ex ? d.ex.map(function (e) { return { e: e, p: presc(e, s.semaine || 1) }; }) : []; }
 function bilLine(s) {
   var o = { date: s.date, nom: bilName(s), txt: "", droite: "", ko: false, rpe: toNum((s.bilan || {}).rpe), forme: null };
-  var r = readiness(s.checkin); if (r) o.forme = r.avg;
+  var r = readiness(ckVals(s)); if (r) o.forme = r.avg;
   if (s.smod && s.smod.statut) { o.ko = s.smod.statut === "saute"; o.txt = o.ko ? (s.smod.motif ? motifLabel(MOTIFS_SMOD, s.smod.motif) : "") : smodText(s); o.droite = o.ko ? "sautée" : ""; return o; }
   var d = defOf(s) || {};
   if (s.sets && (d.kind === "muscu" || s.plan)) {
@@ -4858,13 +4955,13 @@ function bilAct(b) {
 /* ================= Événements ================= */
 document.getElementById("tabs").addEventListener("click", function (ev) {
   var b = ev.target.closest(".tab"); if (!b) return;
-  S.view = b.dataset.view; if (S.view === "semaine") S.mon = mondayOfDate(S.date);
+  S.view = b.dataset.view; if (S.view === "semaine") S.mon = S.stripMon || mondayOfDate(S.date);
   render(); window.scrollTo(0, 0);
 });
 document.getElementById("masthead").addEventListener("click", function (ev) {
   if (ev.target.closest("[data-act='menu']")) { openMenu(); return; }
   var b = ev.target.closest("[data-act='gotoweek']"); if (!b) return;
-  S.mon = mondayOf(Number(b.dataset.w)); S.view = "semaine"; render(); window.scrollTo(0, 0);
+  S.mon = mondayOf(Number(b.dataset.w)); S.stripMon = S.mon; S.view = "semaine"; render(); window.scrollTo(0, 0);
 });
 function edInput(el) {
   if (!S.ed) return;
@@ -4905,7 +5002,7 @@ function onAct(ev) {
     case "planmode": case "flexfois": case "flexjour": planRegAct(b); break;
     case "smodopen": case "smodundo": case "smodprog": case "smodmode": case "smodautre": case "smodpret": case "smodgo": smodAct(b); break;
     case "view": D.astuceVue = true; persist(); if (b.dataset.v === "reglages") { openMenu(b.dataset.r); break; } S.view = b.dataset.v; render(); window.scrollTo(0, 0); break;
-    case "week": S.mon = addDays(S.mon, 7 * Number(b.dataset.d)); render(); break;
+    case "week": S.mon = addDays(S.mon, 7 * Number(b.dataset.d)); S.stripMon = S.mon; render(); break;
     case "sansprog": D.sansProgramme = true; persistNow(); S.date = todayStr(); S.mon = mondayOfDate(S.date); S.view = "jour"; render(); window.scrollTo(0, 0); break;
     case "version": doc = weekDoc(Number(b.dataset.w), true); doc.version = b.dataset.v; persist(); render(); break;
     case "seg":
@@ -4934,6 +5031,11 @@ function onAct(ev) {
     case "arretopen": doc = docFor("seances", b.dataset.id); doc.arret = { ouvert: true }; persist(); render(); break;
     case "arretclose": doc = docFor("seances", b.dataset.id); delete doc.arret; persist(); render(); break;
     case "librestart": libreDialog(S.date, b.dataset.t); break;
+    case "chgmenu": changerSheet(b.dataset.id); break;
+    case "ckopen": S.ckOpen = S.ckOpen || {}; S.ckOpen[b.dataset.id] = true; render(); break;
+    case "exopen": S.exOpen = S.exOpen || {}; if (S.exOpen[b.dataset.k]) delete S.exOpen[b.dataset.k]; else S.exOpen[b.dataset.k] = true; render(); break;
+    case "bilplus": S.bilPlus = S.bilPlus || {}; S.bilPlus[b.dataset.id] = true; render(); break;
+    case "aide": S.aide = S.aide || {}; S.aide[b.dataset.k] = !S.aide[b.dataset.k]; render(); break;
     case "chgopen": (function () { var cid = b.dataset.id, ci = cid.lastIndexOf("_"); chgSheet(cid.slice(0, ci), cid.slice(ci + 1)); })(); break;
     case "chgundo": chgUndo(b.dataset.id); break;
     case "librecpt": (function () { var L = libreOf(S.date); if (!L) return; var v = b.dataset.v; if (v === "") delete L.compte; else { L.compte = v === "1"; delete L.compte; var au = libreCompte(L, L.remplace, S.date).auto; if (!!au !== (v === "1")) L.compte = v === "1"; } persist(); render(); })(); break;
@@ -4964,6 +5066,7 @@ function onAct(ev) {
       D.vue.courbes = sel; persist(); render(); break;
     case "courbemode": D.vue.mode = b.dataset.v; persist(); render(); break;
     case "volvue": D.vue[b.dataset.k] = b.dataset.v; persist(); render(); break;
+    case "volper": D.vue.volPer = b.dataset.v; persist(); render(); break;
     case "ask": ask(b.dataset.q); break;
     case "ed": edAct(b); break;
     case "alerta": applyAlertA(b.dataset.id, b.dataset.v); break;
@@ -5009,7 +5112,14 @@ function onAct(ev) {
 app.addEventListener("click", onAct);
 
 /* Bande des jours : glisser vers la gauche ou la droite change de semaine */
-function stripWeek(d) { S.stripMon = addDays(S.stripMon || mondayOfDate(S.date), 7 * d); S.slide = d > 0 ? "next" : "prev"; render(); }
+function stripWeek(d) { S.stripMon = addDays(S.stripMon || mondayOfDate(S.date), 7 * d); S.mon = S.stripMon; S.slide = d > 0 ? "next" : "prev"; render(); }
+function weekNavHtml(mon, act) {
+  var sunS = addDays(mon, 6), pm = parse(mon), ps = parse(sunS);
+  var range = "Du " + pm.getDate() + (pm.getMonth() === ps.getMonth() ? "" : " " + fmtShort(mon).replace(/^\d+\s*/, "")) + " au " + fmtShort(sunS);
+  var wt = blockWeek(mon) ? "Semaine " + weekOf(mon) + (P.deload && P.deload.indexOf(weekOf(mon)) >= 0 ? ", décharge" : "") : P && mon < P.debut ? "Avant le bloc" : P && mon > lastDay() ? "Après le bloc" : "Semaine du " + fmtShort(mon).replace(/\.$/, "");
+  function arrow(d, lab, path) { return '<button type="button" class="icon-btn" data-act="' + act + '" data-d="' + d + '" aria-label="' + lab + '"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg></button>'; }
+  return '<div class="weeknav">' + arrow(-1, "Semaine précédente", "M11 3L5 9l6 6") + '<div class="wk"><b>' + esc(wt) + '</b><span class="tiny muted">' + esc(range) + "</span></div>" + arrow(1, "Semaine suivante", "M7 3l6 6-6 6") + "</div>";
+}
 var swipe = null;
 app.addEventListener("pointerdown", function (ev) { var el = ev.target.closest(".daystrip"); swipe = el ? { x: ev.clientX, y: ev.clientY } : null; });
 app.addEventListener("pointercancel", function () { swipe = null; });

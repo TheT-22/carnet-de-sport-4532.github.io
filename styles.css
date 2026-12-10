@@ -517,3 +517,25 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .opt .radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--steel); margin-top: 1px; box-sizing: border-box; }
 .opt[aria-checked="true"] .radio { border: 7px solid var(--plate); }
 .note .linkbtn { text-align: left; }
+
+/* Rationalisation : barre de séance, sections repliées */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sess-bar { display: flex; align-items: center; gap: 12px; }
+.sumline { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sumline .linkbtn { pointer-events: none; }
+.h3row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aide-btn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rule); background: none; color: var(--steel); font: inherit; font-weight: 700; cursor: pointer; }
+.aide-btn[aria-expanded="true"] { color: var(--plate); border-color: var(--plate); }
+.ex.ex-closed { padding: 0; }
+.ex-sum { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ex-sum b { display: block; font-weight: 650; }
+.ex-sum .small { display: block; margin-top: 2px; }
+.ex-sum .tick { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft, rgba(30,140,80,.12)); color: var(--ok, #1e8c50); font-weight: 700; }
+.ex-title .linkbtn { margin-left: auto; font-size: 14px; }
+.block-line { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-top: 6px; padding: 6px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.block-line b { font-weight: 700; }
+.block-line .chev { margin-left: auto; color: var(--steel); }
+.rub-h { margin: 14px 0 4px; font-size: 15px; }
+.rub-h:first-child { margin-top: 0; }
+.morn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.morn-grid .field .tiny { margin-top: 2px; }
