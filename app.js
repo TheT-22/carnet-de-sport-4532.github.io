@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.19.1";
+var APP_VERSION = "1.19.2";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -136,7 +136,9 @@ var CATALOGUE = [
     { k: "fente-bulg", n: "Fente bulgare", per: true, gr: "jambes", mu: { quadri: 1 } },
     { k: "sdtr-barre", n: "Soulevé de terre roumain, barre", gr: "jambes", mu: { ischios: 1 } },
     { k: "sdtr-halt", n: "Soulevé de terre roumain, haltères", per: true, gr: "jambes", mu: { ischios: 1 } },
-    { k: "sdt", n: "Soulevé de terre", gr: "jambes", mu: { ischios: 1, quadri: 0.5, trapezes: 0.5 } },
+    { k: "sdt-conv", n: "Soulevé de terre, barre", gr: "jambes", mu: { ischios: 1, quadri: 0.5, trapezes: 0.5 } },
+    { k: "sdt-trap", n: "Soulevé de terre, trap bar", gr: "jambes", mu: { quadri: 1, ischios: 0.5, trapezes: 0.5 } },
+    { k: "sdt-sumo", n: "Soulevé de terre sumo", gr: "jambes", mu: { quadri: 1, ischios: 0.5, trapezes: 0.5 } },
     { k: "hip-thrust", n: "Hip thrust", gr: "jambes", mu: { ischios: 0.5 } },
     { k: "leg-curl", n: "Leg curl", gr: "jambes", mu: { ischios: 1 } },
     { k: "mollets", n: "Mollets", gr: "jambes", mu: { mollets: 1 } },
@@ -178,7 +180,7 @@ var BANK_MATCH = [
   ["ext-pb-1b-nu", ["triceps", "un bras", "sans poignee"]], ["ext-pb-1b", ["triceps", "vers le bas", "un bras"]], ["ext-pb-inv", ["triceps", "vers le bas", "inverse"]], ["ext-pb-v", ["triceps", "barre en v"]], ["ext-pb-corde", ["triceps", "vers le bas", "corde"]], ["ext-pb-barre", ["triceps", "vers le bas", "barre"]],
   ["ext-halt", ["triceps", "tete", "haltere"]], ["ext-tete", ["extension", "triceps", "tete"]], ["ext-halt", ["extension", "triceps", "haltere"]], ["ext-poulie", ["extension", "triceps", "poulie"]],
   ["front-squat", ["front squat"]], ["front-squat", ["squat", "avant"]], ["squat-halt", ["squat", "haltere"]], ["squat", ["squat", "barre"]], ["hack-squat", ["hack"]], ["fente-bulg", ["fente bulgare"]], ["fentes", ["fentes avant"]],
-  ["sdtr-halt", ["roumain", "haltere"]], ["sdtr-barre", ["roumain"]], ["sdt", ["souleve de terre"]], ["mollets", ["mollet"]]
+  ["sdtr-halt", ["roumain", "haltere"]], ["sdtr-barre", ["roumain"]], ["sdt-trap", ["souleve de terre", "trap"]], ["sdt-trap", ["souleve de terre", "hex"]], ["sdt-sumo", ["souleve de terre", "sumo"]], ["sdt", ["souleve de terre"]], ["mollets", ["mollet"]]
 ];
 var matchCache = {};
 function bankMatch(name) {
@@ -203,7 +205,7 @@ var RIR_MAX_SERIE = 4;
 var CAT = {}, CAT_ORDER = {};
 CATALOGUE.forEach(function (g) { g.ex.forEach(function (c) { CAT_ORDER[c.k] = keysOf(CAT).length; CAT[c.k] = c; }); });
 /* Anciens codes retirés de la liste : les séances et programmes qui les citent pointent vers l'exercice qui les remplace */
-var CAT_ALIAS = { "ecarte-poulie": "ecarte-poulie-mi", "ext-poulie": "ext-pb-barre", "ext-tete": "ext-pt-corde", "row-machine-disques": "row-machine-serree" };
+var CAT_ALIAS = { "ecarte-poulie": "ecarte-poulie-mi", "ext-poulie": "ext-pb-barre", "ext-tete": "ext-pt-corde", "row-machine-disques": "row-machine-serree", "sdt": "sdt-conv" };
 keysOf(CAT_ALIAS).forEach(function (k) { CAT[k] = CAT[CAT_ALIAS[k]]; CAT_ORDER[k] = CAT_ORDER[CAT_ALIAS[k]]; });
 function catK(k) { return k && CAT[k] ? CAT[k].k : k; }
 var LIBRE = "LIBRE";
@@ -2363,7 +2365,7 @@ var MODELES = {
       ["Bas 2", [X("hack-squat", 3, "8–12"), X("leg-curl", 3, "10–15"), X("sdtr-halt", 2, "8–12"), X("fente-bulg", 2, "10–15"), X("mollets", 3, "10–15"), X("gainage-lat", 2, "30–45 s")]]],
     ppl: [["Push", [X("dc-barre", 4, "6–10"), X("di-halt", 4, "8–12"), X("ecarte-poulie-mi", 2, "12–15"), X("dm-halt", 2, "8–12"), X("el-lat", 4, "12–15"), X("ext-pb-barre", 3, "10–15"), X("ext-pt-corde", 2, "10–15"), X("mollets", 3, "10–15")]],
       ["Pull", [X("tractions", 4, "6–10"), X("row-barre", 3, "8–12"), X("tirage-horiz", 3, "10–12"), X("face-pull", 2, "15–20"), X("curl-barre", 3, "8–12"), X("curl-incl", 3, "10–15"), X("mollets", 3, "10–15"), X("gainage", 2, "30–60 s")]],
-      ["Legs", [X("squat", 4, "6–10"), X("hack-squat", 3, "8–12"), X("fente-bulg", 2, "8–12"), X("sdt", 3, "5–8"), X("leg-curl", 4, "10–15"), X("sdtr-halt", 3, "8–12")]]] },
+      ["Legs", [X("squat", 4, "6–10"), X("hack-squat", 3, "8–12"), X("fente-bulg", 2, "8–12"), X("sdt-conv", 3, "5–8"), X("leg-curl", 4, "10–15"), X("sdtr-halt", 3, "8–12")]]] },
   halt: {
     fb: [["Full body A", [X("squat-halt", 4, "8–15"), X("dc-halt", 4, "8–12"), X("row-1b", 4, "8–12"), X("sdtr-halt", 3, "8–12"), X("el-lat", 2, "12–20"), X("curl-halt", 2, "10–15")]],
       ["Full body B", [X("fentes", 3, "10–15"), X("dm-halt", 3, "8–12"), X("row-1b", 3, "10–15"), X("sdtr-halt", 4, "8–12"), X("ext-halt", 2, "10–15"), X("mollets", 4, "12–20")]],
