@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.22.0";
+var APP_VERSION = "1.23.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1071,9 +1071,9 @@ function modPanel(e, p, s, id, mod, planned, rirT, date) {
     if (rc) {
       h += '<div class="row"><b class="grow">' + esc(rc.n) + '</b><button type="button" class="btn small" data-act="rempchange" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Changer</button></div></div>';
     } else {
-      var sug = rempSuggestions(e);
-      if (sug.length) h += '<p class="small muted">Proposés dans la bibliothèque, pour les mêmes muscles :</p><div class="seg">' + sug.map(function (k) { return '<button type="button" data-act="rempk" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '" data-k="' + k + '">' + esc(CAT[k].n) + "</button>"; }).join("") + "</div>";
-      h += '<div><button type="button" class="btn small" data-act="rempmenu" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">' + (sug.length ? "Autre exercice de la bibliothèque" : "Choisir dans la bibliothèque") + "</button></div></div>";
+      var sug = rempSuggestions(e, 3, date);
+      if (sug.length) h += '<p class="small muted">Même mouvement que « ' + esc(e.name) + " » :</p><div class=\"pk-list\">" + sug.map(function (k) { var l = lastCat(k, date); return '<button type="button" class="pk" data-act="rempk" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '" data-k="' + k + '">' + pictoSvg(k) + '<span class="nm">' + esc(CAT[k].n) + '</span><span class="meta">' + (l ? esc(fmtShort(l.date)) : "") + "</span></button>"; }).join("") + "</div>";
+      h += '<div><button type="button" class="btn wide" data-act="rempmenu" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Chercher dans la bibliothèque</button></div></div>';
       h += '<label class="field"><span>Ou écris son nom, s\'il n\'est pas dans la bibliothèque</span>' + inp("seances", id, "remp." + e.id + ".nom", rp.nom, 'placeholder="Nom de l\'exercice"') + "</label>";
     }
     if (rc || rp.nom) {
@@ -1280,6 +1280,23 @@ function libreDialog(date, preT) {
     }
   }, true);
 }
+/* Familles et mouvements de la bibliothèque, pour le menu d'ajout et de remplacement (affichage seulement) */
+var FAMILLES = [
+  ["Poussée", [["Développés couché et incliné", "dc-barre dc-halt di-barre di-halt dd-barre dc-smith di-smith"], ["Chest press (machine)", "chest-disques chest-incl-disques chest-decl-disques chest-guide chest-incl-guide"], ["Épaules", "dm-barre dm-halt dm-smith shoulder-disques shoulder-guide landmine el-lat el-lat-poulie el-lat-machine el-front"], ["Écartés", "ecarte-poulie-haute ecarte-poulie-mi ecarte-poulie-basse pec-deck"], ["Pompes et dips", "pompes pompes-serrees pompes-table pompes-chaise pompes-genoux pompes-pieds dips dips-assist"]]],
+  ["Tirage", [["Tractions", "tractions tractions-neutre tractions-supi tractions-assist"], ["Tirage vertical", "tirage-vert-large tirage-vert-serre tirage-vert-supi tirage-vert-1b tirage-vert-div pullover-poulie"], ["Tirage horizontal et rowing", "tirage-horiz-serre tirage-horiz-large tirage-horiz-1b row-barre row-1b row-inv tbar-poitrine row-machine-large row-machine-serree row-guide-large row-guide-serree row-div"], ["Haut du dos", "face-pull oiseau oiseau-machine shrug"]]],
+  ["Bras", [["Biceps", "curl-barre curl-halt curl-incl"], ["Triceps", "ext-pb-corde ext-pb-v ext-pb-barre ext-pb-inv ext-pb-1b ext-pb-1b-nu ext-pt-corde ext-pt-barre ext-pt-1b ext-katana kickback-poulie ext-croisee ext-banc-poulie ext-halt"]]],
+  ["Jambes", [["Squats", "squat front-squat squat-halt hack-squat squat-pdc squat-lent squat-1j"], ["Fentes", "fentes fentes-arr fente-bulg fente-bulg-pdc"], ["Soulevés de terre", "sdt-conv sdt-trap sdt-sumo sdtr-barre sdtr-halt"], ["Fessiers et ischios", "hip-thrust pont pont-1j leg-curl"], ["Mollets", "mollets"]]],
+  ["Tronc", [["Gainage et abdos", "gainage gainage-lat crunch releve"], ["Bas du dos", "superman ext-lombaire"], ["Au temps", "chaise"]]]
+];
+var EX_FAM = {};
+FAMILLES.forEach(function (f, fi) { f[1].forEach(function (g, gi) { g[1] = g[1].split(" ").filter(function (k) { return CAT[k]; }); g[1].forEach(function (k) { EX_FAM[k] = [fi, gi]; }); }); });
+(function () {
+  var extra = [];
+  CATALOGUE.forEach(function (g) { if (!g.hidden) g.ex.forEach(function (c) { if (!EX_FAM[c.k]) extra.push(c.k); }); });
+  if (extra.length) { FAMILLES.push(["Autres", [["Autres", extra]]]); extra.forEach(function (k) { EX_FAM[k] = [FAMILLES.length - 1, 0]; }); }
+})();
+function famOf(k) { var x = EX_FAM[catK(k)]; return x ? x[0] : 0; }
+function normTxt(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
 /* Remplacement d'un exercice du programme : exercices de la bibliothèque qui travaillent directement
    le même muscle principal, en commençant par les remplacements cités par le programme. */
 function primaryMuscle(e) {
@@ -1287,27 +1304,76 @@ function primaryMuscle(e) {
   for (var k in mu) if (mu[k] === 1) return k;
   return null;
 }
-function rempSuggestions(e) {
-  var own = exCat(e), pm = primaryMuscle(e), out = [];
-  function ok(k) { var c = CAT[k]; return c && !c.time && k !== own && out.indexOf(k) < 0 && !CATALOGUE.some(function (g) { return g.hidden && g.ex.indexOf(c) >= 0; }); }
-  (e.alt || []).forEach(function (a) { var k = catK(bankMatch(a)); if (ok(k) && pm && CAT[k].mu && CAT[k].mu[pm]) out.push(k); });
+function rempSuggestions(e, n, date) {
+  var own = exCat(e), pm = primaryMuscle(e), out = [], f = EX_FAM[own];
+  function ok(k) { var c = CAT[k]; return c && !c.time && k !== own && out.indexOf(k) < 0 && EX_FAM[k]; }
+  (e.alt || []).forEach(function (a) { var k = catK(bankMatch(a)); if (ok(k)) out.push(k); });
+  if (f) {
+    var same = FAMILLES[f[0]][1][f[1]][1].filter(ok), seen = {};
+    if (date) same.forEach(function (k) { var l = lastCat(k, date); seen[k] = l ? l.date : ""; });
+    same.map(function (k, i) { return [k, i]; }).sort(function (a, b) { var da = seen[a[0]] || "", db = seen[b[0]] || ""; return da !== db ? (da < db ? 1 : -1) : a[1] - b[1]; }).forEach(function (x) { out.push(x[0]); });
+  }
   if (pm) CATALOGUE.forEach(function (g) { if (!g.hidden) g.ex.forEach(function (c) { if (ok(c.k) && c.mu && c.mu[pm] === 1) out.push(c.k); }); });
-  return out.slice(0, 6);
+  return out.slice(0, n || 4);
+}
+/* Menu unique pour ajouter ou remplacer un exercice : recherche, suggestions, familles par mouvement, pictogrammes.
+   o : title, sub, date, own (exercice prévu), present (code → mention), presentOff, sug (codes), recent, fam, free, freeLabel, onPick(k), onFree(nom) */
+function exMenu(o) {
+  var q = "", fam = o.fam || 0, lastC = {}, date = o.date || todayStr();
+  function last(k) { if (!(k in lastC)) lastC[k] = lastCat(k, date); return lastC[k]; }
+  function row(k) {
+    var c = CAT[k], pres = o.present && o.present[k], dis = o.own === k || (pres && o.presentOff), meta = o.own === k ? "prévu" : pres || "";
+    if (!meta) { var l = last(k); meta = l ? fmtShort(l.date) : c.time ? "au temps" : ""; }
+    return '<button type="button" class="pk" data-sh="pick" data-k="' + k + '"' + (dis ? " disabled" : "") + ">" + pictoSvg(k) + '<span class="nm">' + esc(c.n) + '</span><span class="meta">' + esc(meta) + "</span></button>";
+  }
+  function freeRow(label, sub) { return '<button type="button" class="pk pk-free" data-sh="free"><span class="pk-plus" aria-hidden="true">+</span><span class="nm">' + esc(label) + (sub ? '<span class="small muted">' + esc(sub) + "</span>" : "") + "</span></button>"; }
+  function body() {
+    var h = "";
+    if (q) {
+      var words = normTxt(q).split(" "), res = [];
+      FAMILLES.forEach(function (f) { f[1].forEach(function (g) { g[1].forEach(function (k) { var t = normTxt(CAT[k].n); if (res.indexOf(k) < 0 && words.every(function (w) { return t.indexOf(w) >= 0; })) res.push(k); }); }); });
+      h += '<p class="small muted exm-cnt" role="status">' + (res.length ? res.length + " exercice" + (res.length > 1 ? "s" : "") : "Aucun exercice de la bibliothèque") + "</p>" + res.map(row).join("");
+      if (o.free) h += freeRow("« " + q.trim() + " » n'est pas dans la liste ?", o.freeLabel);
+      return h;
+    }
+    if (o.sug && o.sug.length) h += '<h3 class="exm-sec">Même mouvement</h3>' + o.sug.map(row).join("");
+    if (o.recent) {
+      var rec = keysOf(EX_FAM).map(function (k) { return [k, last(k)]; }).filter(function (x) { return x[1] && diffDays(date, x[1].date) <= 42; })
+        .sort(function (a, b) { return a[1].date < b[1].date ? 1 : a[1].date > b[1].date ? -1 : 0; }).slice(0, 5);
+      if (rec.length) h += '<h3 class="exm-sec">Faits récemment</h3>' + rec.map(function (x) { return row(x[0]); }).join("");
+    }
+    h += '<div class="exm-fam" role="tablist">' + FAMILLES.map(function (f, i) { return '<button type="button" role="tab" data-sh="fam" data-f="' + i + '" aria-selected="' + (i === fam) + '">' + esc(f[0]) + "</button>"; }).join("") + "</div>";
+    FAMILLES[fam][1].forEach(function (g) { h += '<h4 class="exm-sec">' + esc(g[0]) + "</h4>" + g[1].map(row).join(""); });
+    if (o.free) h += '<h4 class="exm-sec">Pas dans la liste</h4>' + freeRow("Autre exercice…", o.freeLabel);
+    return h;
+  }
+  var html = '<div class="exm-hd"><h2 id="dlg-t">' + esc(o.title) + '</h2><button type="button" class="exm-x" data-sh="cancel" aria-label="Fermer">✕</button></div>' + (o.sub ? '<p class="small muted">' + esc(o.sub) + "</p>" : "") +
+    '<div class="exm-srch"><span aria-hidden="true">⌕</span><input type="search" id="exm-q" placeholder="Chercher un exercice" autocomplete="off" enterkeyhint="search" aria-label="Chercher un exercice"></div><div id="exm-list">' + body() + "</div>";
+  var close = openSheet(html, function (b, cl) {
+    var a = b.dataset.sh;
+    if (a === "fam") { fam = Number(b.dataset.f); draw(); var t = document.querySelector("#exm-list .exm-fam"); if (t) t.scrollIntoView({ block: "start" }); var on = t && t.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ inline: "nearest", block: "nearest" }); return; }
+    if (a === "pick") { cl(); o.onPick(b.dataset.k); return; }
+    if (a === "free") { cl(); o.onFree(q.trim()); return; }
+    cl();
+  }, true);
+  function draw() { var l = document.getElementById("exm-list"); if (l) l.innerHTML = body(); }
+  var inpEl = document.getElementById("exm-q");
+  if (inpEl) inpEl.addEventListener("input", function () { q = inpEl.value; draw(); });
+  return close;
 }
 function rempMenu(id, exId, e) {
-  var date = id.slice(0, id.lastIndexOf("_")), h = '<h2 id="dlg-t">Exercice de remplacement</h2><p class="small muted">Remplace « ' + esc(e.name) + " » par un exercice de la bibliothèque.</p>";
-  var own = exCat(e);
-  CATALOGUE.forEach(function (g) {
-    if (g.hidden || g.ex.every(function (c) { return c.time; })) return;
-    h += '<div class="menu-group"><h3>' + esc(g.g) + "</h3>";
-    g.ex.forEach(function (c) { if (c.time) return; var last = lastCat(c.k, date); h += '<button type="button" class="pick" data-sh="pick" data-k="' + c.k + '"' + (c.k === own ? " disabled" : "") + "><span>" + esc(c.n) + '</span><span class="meta">' + (c.k === own ? "exercice prévu" : last ? esc(fmtShort(last.date)) : "") + "</span></button>"; });
-    h += "</div>";
-  });
-  h += '<div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>';
-  openSheet(h, function (b, close) { close(); if (b.dataset.sh === "pick") setRemp(id, exId, b.dataset.k); }, true);
+  var date = id.slice(0, id.lastIndexOf("_")), own = exCat(e);
+  exMenu({ title: "Remplacer l'exercice", sub: e.name, date: date, own: own, sug: rempSuggestions(e, 4, date), fam: own ? famOf(own) : 0,
+    free: true, freeLabel: "Sans courbe de force",
+    onPick: function (k) { setRemp(id, exId, k); }, onFree: function (nom) { setRempNom(id, exId, nom); } });
 }
 /* Exercice de bibliothèque d'un remplacement : choisi dans la liste, ou reconnu d'après le nom écrit */
 function rempCat(r) { if (!r) return ""; if (r.k && CAT[r.k]) return catK(r.k); return catK(bankMatch(r.nom)); }
+function setRempNom(id, exId, nom) {
+  var doc = docFor("seances", id), rp = (doc.remp && doc.remp[exId]) || {};
+  delete rp.k; rp.nom = nom || ""; setPath(doc, "remp." + exId, rp); persist(); render();
+  if (!nom) { var f = document.querySelector('[data-path="remp.' + exId + '.nom"]'); if (f) f.focus(); }
+}
 function setRemp(id, exId, k) {
   var doc = docFor("seances", id), rp = (doc.remp && doc.remp[exId]) || {};
   if (k) { rp.k = k; rp.nom = CAT[k].n; } else { delete rp.k; delete rp.nom; }
@@ -1316,30 +1382,19 @@ function setRemp(id, exId, k) {
 function libreMenu(id) {
   var date = id.slice(0, id.lastIndexOf("_")), s = D.seances[id], present = {};
   if (!s) return;
-  (s.liste || []).forEach(function (it) { present[catK(it.k)] = true; });
-  var h = '<h2 id="dlg-t">Ajouter un exercice</h2><p class="small muted">Touche un exercice pour l\'ajouter à la fin de la séance.</p>';
-  CATALOGUE.forEach(function (g) {
-    if (g.hidden) return;
-    h += '<div class="menu-group"><h3>' + esc(g.g) + "</h3>";
-    g.ex.forEach(function (c) {
-      var last = present[c.k] ? null : lastCat(c.k, date);
-      h += '<button type="button" class="pick" data-sh="pick" data-k="' + c.k + '"' + (present[c.k] ? " disabled" : "") + "><span>" + esc(c.n) + '</span><span class="meta">' + (present[c.k] ? "dans la séance" : last ? esc(fmtShort(last.date)) : "") + "</span></button>";
-    });
-    h += "</div>";
-  });
-  h += '<div class="menu-group"><h3>Pas dans la liste</h3><button type="button" class="pick" data-sh="pick" data-k="autre"><span>Autre exercice…</span><span class="meta">pas de courbe de force</span></button></div>';
-  h += '<div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>';
-  openSheet(h, function (b, close) {
-    close();
-    if (b.dataset.sh !== "pick") return;
+  (s.liste || []).forEach(function (it) { if (CAT[it.k]) present[catK(it.k)] = "dans la séance"; });
+  function add(k, nom) {
     var doc = D.seances[id]; if (!doc) return;
     if (!doc.liste) doc.liste = [];
     doc.nU = (doc.nU || 0) + 1;
-    var u = "lx" + doc.nU, k = b.dataset.k;
-    doc.liste.push({ u: u, k: k }); persist(); render();
+    var u = "lx" + doc.nU, it = { u: u, k: k };
+    if (k === "autre" && nom) it.nom = nom;
+    doc.liste.push(it); persist(); render();
     var el = document.getElementById("ex-" + u);
-    if (el) { el.scrollIntoView({ block: "center" }); var f = el.querySelector("input"); if (f && k === "autre") f.focus(); }
-  }, true);
+    if (el) { el.scrollIntoView({ block: "center" }); var f = el.querySelector("input"); if (f && k === "autre" && !nom) f.focus(); }
+  }
+  exMenu({ title: "Ajouter un exercice", date: date, present: present, presentOff: true, recent: true, free: true, freeLabel: "Pas de courbe de force",
+    onPick: function (k) { add(k); }, onFree: function (nom) { add("autre", nom); } });
 }
 function libreRemove(id, u) {
   var doc = D.seances[id]; if (!doc) return;
@@ -3025,21 +3080,12 @@ function edAct(b) {
 }
 function exPicker(d, s) {
   if (!s) return;
-  var present = {}; s.ex.forEach(function (x) { present[x.k] = true; });
-  var h = '<h2 id="dlg-t">Ajouter un exercice</h2><p class="small muted">Touche un exercice pour l\'ajouter à la fin de la séance.</p>';
-  CATALOGUE.forEach(function (g) {
-    if (g.hidden) return;
-    h += '<div class="menu-group"><h3>' + esc(g.g) + "</h3>";
-    g.ex.forEach(function (c) { h += '<button type="button" class="pick" data-sh="pick" data-k="' + c.k + '"><span>' + esc(c.n) + '</span><span class="meta">' + (present[c.k] ? "déjà dans la séance" : "") + "</span></button>"; });
-    h += "</div>";
-  });
-  h += '<div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>';
-  openSheet(h, function (b, close) {
-    close();
-    if (b.dataset.sh !== "pick") return;
-    var x = newEx(d, s, b.dataset.k); x.aj = true; s.ex.push(x); realign(d, s); saveDraft(d); render();
-    var el = document.getElementById("edx-" + x.id); if (el) el.scrollIntoView({ block: "center" });
-  }, true);
+  var present = {}; s.ex.forEach(function (x) { if (x.k) present[catK(x.k)] = "déjà dans la séance"; });
+  exMenu({ title: "Ajouter un exercice", sub: s.nom || "", present: present, recent: true,
+    onPick: function (k) {
+      var x = newEx(d, s, k); x.aj = true; s.ex.push(x); realign(d, s); saveDraft(d); render();
+      var el = document.getElementById("edx-" + x.id); if (el) el.scrollIntoView({ block: "center" });
+    } });
 }
 /* Fenêtre « exercices personnalisés » : coché = aligné sur le nouvel objectif, décoché = personnalisation conservée */
 function objPopup(list, obj, installed, apply) {
