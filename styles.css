@@ -536,6 +536,7 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .exi .e { stroke: var(--steel); }
 .exi .kf { fill: var(--ink); }
 .exi .ef { fill: var(--steel); }
+.exi .a { fill: none; stroke: var(--plate); stroke-linecap: round; stroke-linejoin: round; }
 .ex-sum .small { display: block; margin-top: 2px; }
 .ex-sum .tick { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft, rgba(30,140,80,.12)); color: var(--ok, #1e8c50); font-weight: 700; }
 .ex-title .linkbtn { margin-left: auto; font-size: 14px; }
