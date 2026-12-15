@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.23.0";
+var APP_VERSION = "1.23.1";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */

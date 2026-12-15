@@ -253,7 +253,7 @@ textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
 .chart .s-ink { stroke: var(--ink); fill: var(--ink); }
 .chart .s-steel { stroke: var(--steel); fill: var(--steel); }
 .chart .s-c4 { stroke: var(--c4); fill: var(--c4); }
-.chart polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.chart polyline, .chart polyline[class] { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .soft { opacity: .45; }
 .chart circle.hollow { fill: var(--surface); stroke-width: 2.5px; }
 .legend .mk { display: inline-flex; align-items: center; gap: 6px; }
