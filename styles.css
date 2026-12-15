@@ -527,8 +527,15 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .aide-btn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rule); background: none; color: var(--steel); font: inherit; font-weight: 700; cursor: pointer; }
 .aide-btn[aria-expanded="true"] { color: var(--plate); border-color: var(--plate); }
 .ex.ex-closed { padding: 0; }
-.ex-sum { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ex-sum { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ex-sum b { display: block; font-weight: 650; }
+.ex-sum .ex-code { min-width: 2.6em; margin: 0; }
+.exi { flex: none; width: 44px; height: 44px; padding: 2px; border-radius: 10px; background: var(--chalk); }
+.exi .k, .exi .e { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.exi .k { stroke: var(--ink); }
+.exi .e { stroke: var(--steel); }
+.exi .kf { fill: var(--ink); }
+.exi .ef { fill: var(--steel); }
 .ex-sum .small { display: block; margin-top: 2px; }
 .ex-sum .tick { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft, rgba(30,140,80,.12)); color: var(--ok, #1e8c50); font-weight: 700; }
 .ex-title .linkbtn { margin-left: auto; font-size: 14px; }
