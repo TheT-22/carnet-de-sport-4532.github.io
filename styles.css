@@ -97,13 +97,13 @@ p { margin: 0; }
 /* ---------- Tabs ---------- */
 .tabs {
   position: sticky; top: 0; z-index: 10;
-  display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr;
   max-width: 600px; margin: 0 auto; padding: 0 6px;
   background: var(--chalk);
   border-bottom: 1px solid var(--rule);
 }
 .tab {
-  border: 0; background: none; padding: 12px 4px 11px; font-size: 15px; font-weight: 600;
+  border: 0; background: none; padding: 12px 2px 11px; font-size: 14.5px; font-weight: 600;
   color: var(--steel); border-bottom: 3px solid transparent; cursor: pointer;
 }
 .tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--plate); }
@@ -573,3 +573,70 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .morn-grid .field .tiny { margin-top: 2px; }
 .ex-sum .ex-go { pointer-events: none; }
 .ex-sum .tiny { display: block; }
+
+/* ---------- Atlas des muscles (onglet Atlas et fenêtre « Voir les muscles ») ---------- */
+.atl, .atl-wait { display: grid; gap: 16px; }
+.atl-btn { display: inline-flex; align-items: center; gap: 8px; }
+.atl-btn svg { flex: none; }
+.atl-stage { position: relative; height: min(62vh, 640px); min-height: 340px; border-radius: var(--r-sheet); overflow: hidden; border: 1px solid var(--rule); background: radial-gradient(ellipse at 50% 35%, var(--surface) 0%, var(--chalk) 78%); }
+.atl-stage.small { height: min(46vh, 420px); min-height: 260px; }
+.atl-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.atl-load { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--steel); font-size: 14px; pointer-events: none; padding: 20px; }
+.atl-load[hidden] { display: none; }
+.atl-load b { display: block; font-size: 18px; color: var(--ink); }
+.atl-load span { display: block; }
+.atl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.atl-bar .seg { flex: 1 1 200px; }
+.atl-bar [data-aa="sq"][aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.atl-find { gap: 10px; }
+.atl-srch { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 1px solid var(--rule); border-radius: var(--r-ctl); background: var(--chalk); }
+.atl-srch input { flex: 1; min-width: 0; border: 0; background: none; font-size: 16px; outline: 0; }
+.atl-res { display: grid; }
+.atl-res button { display: flex; justify-content: space-between; gap: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--rule); background: none; padding: 10px 2px; min-height: 44px; cursor: pointer; color: var(--ink); }
+.atl-res span { color: var(--steel); font-size: 13px; white-space: nowrap; }
+.atl-fiche h2 { font-size: 22px; }
+.atl-sub { margin: -8px 0 0; }
+.atl-leg { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--steel); }
+.atl-leg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.atl-leg .g { background: #1f9d55; } .atl-leg .b { background: #1e5bd6; } .atl-leg .p { background: #a9bdeb; }
+.atl-pill { display: inline-block; background: var(--plate-soft); color: var(--plate); border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+.atl-blk { border-top: 1px solid var(--rule); padding-top: 12px; display: grid; gap: 10px; }
+.atl-blk h3 { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.atl dl { margin: 0; display: grid; gap: 10px; }
+.atl dt { font-size: 13px; font-weight: 700; color: var(--steel); }
+.atl dd { margin: 2px 0 0; }
+.atl dd p { margin: 0 0 4px; }
+.atl ol { margin: 0; padding-left: 20px; }
+.atl-kc { display: flex; flex-wrap: wrap; gap: 6px; }
+.atl-kc button { border: 1px solid var(--plate); background: var(--plate-soft); color: var(--plate); border-radius: 10px; padding: 6px 10px; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 38px; text-align: left; }
+.atl-etu { display: grid; gap: 6px; }
+.atl-etu > p { margin: 0; }
+.atl-st { border: 1px solid var(--rule); border-radius: 12px; background: var(--chalk); }
+.atl-st summary { cursor: pointer; padding: 10px 12px; min-height: 44px; font-size: 14px; font-weight: 600; line-height: 1.35; list-style: none; display: flex; gap: 8px; }
+.atl-st summary::-webkit-details-marker { display: none; }
+.atl-st summary::before { content: "+"; color: var(--plate); font-weight: 800; width: 12px; flex: none; }
+.atl-st[open] summary::before { content: "\2212"; }
+.atl-sb { padding: 0 12px 12px 32px; display: grid; gap: 8px; font-size: 14px; }
+.atl-sb h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--steel); }
+.atl-sb p { margin: 0; } .atl-sb ul { margin: 0; padding-left: 18px; } .atl-sb a { color: var(--plate); font-weight: 600; }
+.atl-mu { border-top: 1px solid var(--rule); padding-top: 10px; }
+.atl-mu summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.atl-mu dl { margin-top: 8px; }
+.atl-back .dialog { margin-bottom: env(safe-area-inset-bottom); }
+.atl-mx { gap: 12px; }
+.atl-mx dl, .atl-mx dt, .atl-mx dd { margin: 0; }
+.atl-mx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.atl-mx-head p { margin: 0; }
+.atl-mx-head h2 { font-size: 21px; }
+.atl-mgrp { display: grid; gap: 6px; }
+.atl-mgrp h3 { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--steel); }
+.atl-mrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font-size: 15px; }
+.atl-mrow i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.atl-mrow span:first-of-type { flex: 1; }
+.atl-mrow.p i { background: #1e5bd6; } .atl-mrow.s i { background: #a9bdeb; }
+.atl-mrow[aria-pressed="true"] { border-color: #1f9d55; background: var(--ok-soft); }
+.atl-mrow[aria-pressed="true"] i { background: #1f9d55; }
+.atl-mfiche { border: 1px solid var(--rule); border-radius: 12px; padding: 12px; display: grid; gap: 8px; background: var(--chalk); }
+.atl-mfiche h3 { font-size: 16px; }
+.atl-mfiche p { margin: 0; font-size: 14px; }
+.atl-noscroll body { overflow: hidden; }

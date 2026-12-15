@@ -1,0 +1,12 @@
+Atlas des muscles — licences
+
+Modèles 3D (muscles.glb, squelette.glb) et noms des maillages (muscles.json)
+  Issus de BodyParts3D, © The Database Center for Life Science (DBCLS), licence CC BY-SA 2.1 JP,
+  et de Z-Anatomy, licence CC BY-SA 4.0, via le projet BodyExplorer (github.com/JohanBellander/BodyExplorer).
+  Modifications : sélection des muscles, découpage de certains muscles en faisceaux, allègement des maillages,
+  quantification et suppression des normales. Ces fichiers modifiés sont diffusés sous la même licence
+  (CC BY-SA 4.0 : https://creativecommons.org/licenses/by-sa/4.0/).
+
+Code 3D (inclus dans atlas.js) : Three.js, © 2010-2026 Three.js Authors, licence MIT.
+
+Fiches (fiches.json, faisceaux.json, exmap.json) : rédigées pour le carnet ; chaque fiche cite ses sources.

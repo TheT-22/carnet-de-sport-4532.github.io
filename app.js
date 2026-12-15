@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.23.2";
+var APP_VERSION = "1.24.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -703,6 +703,49 @@ function dialog(title, bodyHtml, actions) {
   var first = back.querySelector(".btn.primary, .btn"); if (first) first.focus();
 }
 
+/* ================= Atlas des muscles (module chargé à la demande, atlas/atlas.js) =================
+   L'atlas a sa propre table exercices → faisceaux (atlas/exmap.json). Elle ne change rien au volume par
+   groupe (c.mu) utilisé par Progrès et Bilans. */
+var ATLAS = null, ATLAS_SANS = ["chaise", "superman", "suspension", "kb-swing", "autre"];
+var ICON_CORPS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v7M7 10l5-2 5 2M9 22l3-8 3 8"/></svg>';
+function atlasOk(k) { return !!(k && CAT[k] && ATLAS_SANS.indexOf(catK(k)) < 0); }
+function atlasBtn(k) { return atlasOk(k) ? '<button type="button" class="btn small outline atl-btn" data-act="muscles" data-k="' + esc(catK(k)) + '">' + ICON_CORPS + "Voir les muscles</button>" : ""; }
+function atlasErr() { ATLAS = null; toast("L'atlas n'a pas pu s'ouvrir. Il faut le réseau la première fois."); }
+function atlasLoad() {
+  if (!ATLAS) ATLAS = import("./atlas/atlas.js").then(function (m) {
+    m.init({
+      catName: function (k) { k = catK(k); return CAT[k] ? CAT[k].n : null; },
+      toast: toast, libre: atlasLibre, progres: atlasProgres,
+      goAtlas: function (cb) { S.atlasCb = cb; S.view = "atlas"; render(); window.scrollTo(0, 0); }
+    });
+    return m;
+  });
+  return ATLAS;
+}
+function atlasMount() {
+  var slot = document.getElementById("atlas-slot"); if (!slot) return;
+  atlasLoad().then(function (m) { return m.mount(slot); }).then(function () { var cb = S.atlasCb; S.atlasCb = null; if (cb) cb(); }, function () {
+    atlasErr(); var el = document.getElementById("atlas-slot"); if (el) el.innerHTML = '<h1>Atlas</h1><div class="note warn">L\'atlas n\'a pas pu s\'ouvrir. Il faut le réseau la première fois, ensuite il marche hors ligne.</div>';
+  });
+}
+/* Depuis l'atlas : ajouter un exercice à la séance libre du jour (créée si besoin) */
+function atlasLibre(k) {
+  var date = todayStr(), id = seanceId(date, LIBRE);
+  S.date = date; S.mon = mondayOfDate(date); S.view = "jour"; render(); window.scrollTo(0, 0);
+  if (libreOf(date)) libreAddItem(id, catK(k));
+  else { S.libreK = catK(k); libreDialog(date); }
+}
+/* Depuis l'atlas : ouvrir la courbe de force de l'exercice, sans changer les réglages de Progrès */
+function atlasProgres(k) {
+  k = catK(k); var name = CAT[k] ? CAT[k].n : k;
+  if (D.vue && D.vue.prog === "endu") { D.vue.prog = "force"; persist(); }
+  S.view = "progres"; render(); window.scrollTo(0, 0);
+  var chip = document.querySelector('[data-act="courbe"][data-k="cat:' + k + '"]');
+  if (!chip) { toast("Pas encore de séance notée sur « " + name + " »."); return; }
+  chip.scrollIntoView({ block: "center" }); chip.focus();
+  if (chip.getAttribute("aria-pressed") !== "true") toast("Touche « " + name + " » pour afficher sa courbe.");
+}
+
 /* ================= Rendu ================= */
 function render() {
   var y = window.scrollY; PLAN_CACHE = {};
@@ -720,6 +763,7 @@ function render() {
   else if (S.view === "semaine") h = viewSemaine();
   else if (S.view === "progres") h = viewProgres();
   else if (S.view === "bilans") h = viewBilans();
+  else if (S.view === "atlas") h = '<div id="atlas-slot" class="atl-wait"><h1>Atlas</h1><p class="small muted">Ouverture de l\'atlas…</p></div>';
   else h = viewJour();
   if (S.updateReady) h = '<div class="note info row"><span class="grow">Une nouvelle version de l\'application est prête.</span><button type="button" class="btn small primary" data-act="update">Mettre à jour</button></div>' + h;
   app.innerHTML = h;
@@ -727,6 +771,7 @@ function render() {
   Array.prototype.forEach.call(app.querySelectorAll("[data-l]"), function (el) { el.style.left = Math.min(100, Number(el.dataset.l)) + "%"; });
   window.scrollTo(0, y);
   syncMenu();
+  if (S.view === "atlas") atlasMount();
 }
 function renderMasthead() {
   var m = document.getElementById("masthead"), h = '<div class="app-name"><span class="brand">' + (S.view === "editeur" ? "" : '<button type="button" class="menu-btn" id="menu-btn" data-act="menu" aria-label="Ouvrir le menu Réglages" aria-haspopup="dialog"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>') + '<span>Carnet de musculation</span></span><span class="saved" id="saved">' + (storageOK ? "Enregistré" : "Stockage indisponible") + "</span></div>";
@@ -991,6 +1036,7 @@ function bodyMuscu(date, def, w, s, id) {
         (doneEx ? '<span class="tick" aria-hidden="true">' + (mod && mod.statut === "saute" ? "–" : "✓") + "</span>" : '<span class="btn small primary ex-go">' + (nOk ? "Continuer" : "Noter") + "</span>") + "</button></div>";
       return;
     }
+    var ak = !mod ? exCat(e) : mod.statut !== "saute" && rp0 && rempCat(rp0) ? catK(rempCat(rp0)) : "";
     h += '<div class="ex"><div class="ex-title"><h3><span class="ex-code">' + esc(e.code || e.id) + "</span>" + esc(e.name) + "</h3>" + tag + '<button type="button" class="linkbtn" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="true">Replier</button></div>';
     var ca0 = !mod && !ech0(e) && !s.plan && !has ? chargeAdvice(e, p, date) : null, dayLoad = ca0 ? (s.chg && toNum(s.chg[e.id]) !== null ? toNum(s.chg[e.id]) : ca0.load) : sg ? sg.load : null;
     h += '<div class="stats"><div class="stat"><b>' + planned + " × " + esc(p.reps) + '</b><span>séries × reps</span></div>' +
@@ -1004,16 +1050,17 @@ function bodyMuscu(date, def, w, s, id) {
       if (e.note) h += '<p class="small muted">' + esc(e.note) + "</p>";
       if (!s.plan && !has) h += varBlock(e, p, id, date);
       h += setRows(id, "sets." + e.id, rows, n, { head: "Lest (kg)", load: 0, reps: p.repsN, rir: rirT, repsHead: e.time ? "Sec." : "" });
-      h += '<div><button type="button" class="btn small quiet" data-act="modopen" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Sauté ou remplacé</button></div>';
+      h += '<div class="row"><button type="button" class="btn small quiet" data-act="modopen" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Sauté ou remplacé</button>' + atlasBtn(ak) + '</div>';
     } else if (!mod) {
       var ca = !s.plan && !has ? chargeAdvice(e, p, date) : null;
       if (ca) { h += chargeNote(ca, e, p, s, id); sg = { load: s.chg && toNum(s.chg[e.id]) !== null ? toNum(s.chg[e.id]) : ca.load, src: "" }; }
       else h += sg ? (/^d'après/.test(sg.src) ? '<p class="tiny muted">' + esc((p.load && !sameLoad(p.load, sg.load) ? "Prévue : " + p.load + ", ajustée " : "D") + sg.src.replace(/^d/, p.load && !sameLoad(p.load, sg.load) ? "d" : "")).replace(/\.?$/, ".") + "</p>" : "") : '<p class="advice">Choisis la charge au RIR visé, puis note-la.</p>';
       if (e.note) h += '<p class="small muted">' + esc(e.note) + "</p>";
       h += setRows(id, "sets." + e.id, rows, n, { head: e.bw || e.time ? "Lest (kg)" : "Charge (kg)", load: sg ? sg.load : null, reps: p.repsN, rir: rirT, repsHead: e.time ? "Sec." : "" });
-      h += '<div><button type="button" class="btn small quiet" data-act="modopen" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Sauté ou remplacé</button></div>';
+      h += '<div class="row"><button type="button" class="btn small quiet" data-act="modopen" data-id="' + esc(id) + '" data-ex="' + esc(e.id) + '">Sauté ou remplacé</button>' + atlasBtn(ak) + '</div>';
     } else {
       h += modPanel(e, p, s, id, mod, planned, rirT, date);
+      if (atlasOk(ak)) h += '<div class="row">' + atlasBtn(ak) + '</div>';
       if (has) h += '<p class="small muted">Séries faites avant le changement :</p>' + setRows(id, "sets." + e.id, rows, keysOf(rows).length, { head: e.bw ? "Lest (kg)" : "Charge (kg)", load: sg ? sg.load : null, reps: p.repsN, rir: rirT });
     }
     h += "</div>";
@@ -1221,7 +1268,7 @@ function libreEx(s, id, it, i, date) {
   h += libreRows(id, it.u, rows, n, c, last);
   if (c && c.bw) h += '<p class="tiny muted">Poids de corps : mets 0 dans Lest. ' + (c.bwf ? (c.bwf >= 0.6 && c.bwf < 0.7 ? "Les deux tiers de ton poids du jour sont comptés" : "Environ " + Math.round(c.bwf * 100) + " % de ton poids du jour est compté") : "Ton poids du jour est compté") + " dans la force estimée.</p>";
   if (time) h += '<p class="tiny muted">Marge : combien de secondes tu aurais encore pu tenir, comme le RIR.</p>';
-  return h + '<div><button type="button" class="btn small quiet" data-act="addset" data-id="' + esc(id) + '" data-base="sets.' + esc(it.u) + "." + n + '">Ajouter une série</button></div></div>';
+  return h + '<div class="row"><button type="button" class="btn small quiet" data-act="addset" data-id="' + esc(id) + '" data-base="sets.' + esc(it.u) + "." + n + '">Ajouter une série</button>' + atlasBtn(catK(it.k)) + '</div></div>';
 }
 function libreRows(id, u, rows, n, c, last) {
   var time = !!(c && c.time), bw = !!(c && c.bw), f = time ? ["c", "t", "m"] : ["c", "r", "rir"];
@@ -1278,7 +1325,7 @@ function libreDialog(date, preT) {
       if (a === "lieu") { st.lieu = b.dataset.v; st.lim = st.lieu === "maison"; } else st.remplace = b.dataset.v;
       back.querySelector(".dialog").innerHTML = draw();
       var again = back.querySelector('[data-sh="' + a + '"][data-v="' + b.dataset.v + '"]'); if (again) again.focus();
-    } else if (a === "cancel") close();
+    } else if (a === "cancel") { S.libreK = null; close(); }
     else if (a === "ok") {
       close();
       var s = seance(date, LIBRE, true); s.libre = true; s.lieu = st.lieu;
@@ -1287,7 +1334,7 @@ function libreDialog(date, preT) {
       if (st.remplace) s.remplace = st.remplace; else delete s.remplace;
       if (!s.liste) s.liste = [];
       persist(); render();
-      if (!cur) { var el = document.getElementById("libre"); if (el) el.scrollIntoView({ block: "start" }); libreMenu(seanceId(date, LIBRE)); }
+      if (!cur) { var el = document.getElementById("libre"); if (el) el.scrollIntoView({ block: "start" }); if (S.libreK) { var lk = S.libreK; S.libreK = null; libreAddItem(seanceId(date, LIBRE), lk); } else libreMenu(seanceId(date, LIBRE)); }
     } else if (a === "del") {
       close();
       if (hasData(cur)) dialog("Supprimer la séance libre ?", '<p class="small">Les séries et le bilan notés dans cette séance seront effacés.</p>', [{ label: "Supprimer", cls: "danger", run: del }, { label: "Annuler", cls: "primary" }]);
@@ -1398,18 +1445,19 @@ function libreMenu(id) {
   var date = id.slice(0, id.lastIndexOf("_")), s = D.seances[id], present = {};
   if (!s) return;
   (s.liste || []).forEach(function (it) { if (CAT[it.k]) present[catK(it.k)] = "dans la séance"; });
-  function add(k, nom) {
-    var doc = D.seances[id]; if (!doc) return;
-    if (!doc.liste) doc.liste = [];
-    doc.nU = (doc.nU || 0) + 1;
-    var u = "lx" + doc.nU, it = { u: u, k: k };
-    if (k === "autre" && nom) it.nom = nom;
-    doc.liste.push(it); persist(); render();
-    var el = document.getElementById("ex-" + u);
-    if (el) { el.scrollIntoView({ block: "center" }); var f = el.querySelector("input"); if (f && k === "autre" && !nom) f.focus(); }
-  }
+  function add(k, nom) { libreAddItem(id, k, nom); }
   exMenu({ title: "Ajouter un exercice", date: date, present: present, presentOff: true, recent: true, free: true, freeLabel: "Pas de courbe de force",
     onPick: function (k) { add(k); }, onFree: function (nom) { add("autre", nom); } });
+}
+function libreAddItem(id, k, nom) {
+  var doc = D.seances[id]; if (!doc) return;
+  if (!doc.liste) doc.liste = [];
+  doc.nU = (doc.nU || 0) + 1;
+  var u = "lx" + doc.nU, it = { u: u, k: k };
+  if (k === "autre" && nom) it.nom = nom;
+  doc.liste.push(it); persist(); render();
+  var el = document.getElementById("ex-" + u);
+  if (el) { el.scrollIntoView({ block: "center" }); var f = el.querySelector("input"); if (f && k === "autre" && !nom) f.focus(); }
 }
 function libreRemove(id, u) {
   var doc = D.seances[id]; if (!doc) return;
@@ -5273,6 +5321,7 @@ function onAct(ev) {
     case "omstog": D.vue.oms = b.dataset.v === "1"; persist(); render(); break;
     case "libreedit": libreDialog(S.date, null); break;
     case "libreadd": libreMenu(b.dataset.id); break;
+    case "muscles": atlasLoad().then(function (m) { m.openMuscles(b.dataset.k); }, atlasErr); break;
     case "librerm": libreRemove(b.dataset.id, b.dataset.u); break;
     case "fillvals":
       doc = docFor("seances", b.dataset.id);
@@ -5398,6 +5447,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     if (reg.waiting && navigator.serviceWorker.controller) { S.updateReady = true; render(); }
     reg.addEventListener("updatefound", function () { if (reg.installing) watch(reg.installing); });
   }).catch(function () {});
+  /* Corps en 3D de l'atlas : téléchargé dès l'installation, dans un cache à part (rien n'est envoyé) */
+  navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage("atlas"); }).catch(function () {});
   var reloading = false, hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (reloading || !hadController) { hadController = true; return; }
