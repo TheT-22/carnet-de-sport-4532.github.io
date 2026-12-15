@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.23.1";
+var APP_VERSION = "1.23.2";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -57,7 +57,15 @@ function setPath(o, path, v) {
   var ks = path.split("."), cur = o;
   ks.slice(0, -1).forEach(function (k) { if (typeof cur[k] !== "object" || cur[k] === null) cur[k] = {}; cur = cur[k]; });
   var last = ks[ks.length - 1];
-  if (v === "" || v === null || v === undefined) delete cur[last]; else cur[last] = v;
+  if (v === "" || v === null || v === undefined) {
+    delete cur[last];
+    /* une case vidée ne laisse pas de conteneur vide derrière elle (ex. sets.A1.0 = {}) */
+    for (var i = ks.length - 2; i >= 0; i--) {
+      var par = o; for (var j = 0; j < i; j++) par = par[ks[j]];
+      var node = par[ks[i]];
+      if (node && typeof node === "object" && !Array.isArray(node) && !keysOf(node).length) delete par[ks[i]]; else break;
+    }
+  } else cur[last] = v;
 }
 
 /* ================= Programme ================= */
@@ -512,7 +520,14 @@ function plannedBase(date) {
 var NOT_DATA = ["date", "type", "semaine", "programme", "checkin", "ajoutee", "maj", "libre", "lieu", "remplace", "liste", "nU", "cardio", "sport", "ctype", "fmt", "velMes", "nSer", "nRep", "legacy", "fplan", "ftexte", "fsport", "fctype", "fspec", "adapte", "alerteA", "pour", "avanceDe", "garderSeries", "modele", "chg", "stype", "change", "zr", "compte", "lim"];
 function hasData(s) {
   if (!s) return false;
-  return keysOf(s).some(function (k) { if (k === "smod") return !!(s.smod && s.smod.statut); return NOT_DATA.indexOf(k) < 0 && s[k] !== undefined && s[k] !== null && JSON.stringify(s[k]) !== "{}"; });
+  return keysOf(s).some(function (k) { if (k === "smod") return !!(s.smod && s.smod.statut); return NOT_DATA.indexOf(k) < 0 && hasVal(s[k]); });
+}
+/* Valeur réellement saisie : une case remplie puis effacée ne compte pas (chaîne vide, objets vides imbriqués) */
+function hasVal(v) {
+  if (v === undefined || v === null || v === "") return false;
+  if (Array.isArray(v)) return v.some(hasVal);
+  if (typeof v === "object") return keysOf(v).some(function (k) { return hasVal(v[k]); });
+  return true;
 }
 function seanceId(date, type) { return date + "_" + type; }
 function seance(date, type, create) {
