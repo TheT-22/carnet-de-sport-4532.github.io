@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.24.0";
+var APP_VERSION = "1.24.1";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1033,7 +1033,7 @@ function bodyMuscu(date, def, w, s, id) {
       var rirs = doneEx ? valuesOf(mod ? (rp0 && rp0.sets) || {} : rows).map(function (x) { return toNum(x && x.rir); }).filter(function (x) { return x !== null; }) : [];
       var pk = mod && mod.statut !== "saute" && rp0 && rempCat(rp0) ? catK(rempCat(rp0)) : exCat(e);
       h += '<div class="ex ex-closed"><button type="button" class="ex-sum" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="false"><span class="ex-code">' + esc(e.code || e.id) + "</span>" + pictoSvg(pk) + '<span class="grow"><b>' + esc(e.name) + "</b>" + (e.ss ? '<span class="tiny muted">' + esc(e.ss) + "</span>" : "") + '<span class="small muted">' + esc(sumT + (rirs.length ? " · RIR " + rirs.map(function (x) { return fmt(x); }).join(", ") : "")) + "</span></span>" +
-        (doneEx ? '<span class="tick" aria-hidden="true">' + (mod && mod.statut === "saute" ? "–" : "✓") + "</span>" : '<span class="btn small primary ex-go">' + (nOk ? "Continuer" : "Noter") + "</span>") + "</button></div>";
+        (doneEx ? (mod && mod.statut === "saute" ? '<span class="tick skip" role="img" aria-label="Exercice sauté"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span>' : '<span class="tick" aria-hidden="true">✓</span>') : '<span class="btn small primary ex-go">' + (nOk ? "Continuer" : "Noter") + "</span>") + "</button></div>";
       return;
     }
     var ak = !mod ? exCat(e) : mod.statut !== "saute" && rp0 && rempCat(rp0) ? catK(rempCat(rp0)) : "";
