@@ -247,13 +247,13 @@ textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
 /* ---------- Progress ---------- */
 .chart { width: 100%; height: auto; display: block; overflow: visible; }
 .chart .grid { stroke: var(--rule); }
-.chart .lbl { fill: var(--steel); font-size: 11px; font-family: var(--font); }
+.chart .lbl { fill: var(--steel); font-size: 10.5px; font-family: var(--font); }
 .chart .ref { stroke: var(--steel); stroke-dasharray: 4 4; }
 .chart .s-plate { stroke: var(--plate); fill: var(--plate); }
 .chart .s-ink { stroke: var(--ink); fill: var(--ink); }
 .chart .s-steel { stroke: var(--steel); fill: var(--steel); }
 .chart .s-c4 { stroke: var(--c4); fill: var(--c4); }
-.chart polyline, .chart polyline[class] { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart polyline, .chart polyline[class] { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .soft { opacity: .45; }
 .chart circle.hollow { fill: var(--surface); stroke-width: 2.5px; }
 .legend .mk { display: inline-flex; align-items: center; gap: 6px; }
@@ -641,3 +641,9 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .atl-mfiche h3 { font-size: 16px; }
 .atl-mfiche p { margin: 0; font-size: 14px; }
 .atl-noscroll body { overflow: hidden; }
+
+.sec-copie { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
+.sauv-mini { display: flex; align-items: center; gap: 12px; min-height: 42px; margin: -6px 0; padding: 0 2px 0 14px; border: 1px solid var(--rule); border-radius: 12px; font-size: 14px; color: var(--steel); }
+.sauv-mini .linkbtn { font-size: 14px; padding: 10px 0; }
+.sauv-x { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--steel); cursor: pointer; }
+.sauv-x svg { width: 13px; height: 13px; }

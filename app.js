@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.24.1";
+var APP_VERSION = "1.25.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -18,16 +18,34 @@ function normalize(d) {
   return d;
 }
 var storageOK = true;
+/* Copie de secours : dernier état lisible, dans une clé à part. Si les données ne se lisent plus, rien n'est écrit tant que l'utilisateur n'a pas choisi. */
+var KEY_SEC = "carnet-muscu:secours", KEY_ABIME = "carnet-muscu:illisible", ABIME = null;
 var D = (function () {
-  try { var raw = localStorage.getItem(KEY); if (raw) return normalize(JSON.parse(raw)); }
-  catch (err) { storageOK = false; }
-  return emptyData();
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (err) { storageOK = false; return emptyData(); }
+  if (!raw) return emptyData();
+  try { var d = JSON.parse(raw); if (!d || typeof d !== "object" || Array.isArray(d)) throw new Error("illisible"); return normalize(d); }
+  catch (err) { ABIME = raw; storageOK = false; return emptyData(); }
 })();
+var secoursJour = null;
+function copieSecours() {
+  if (ABIME !== null) return;
+  try { var raw = localStorage.getItem(KEY), d = raw && JSON.parse(raw); if (!d || !d.seances || (!Object.keys(d.seances).length && !Object.keys(d.programmes || {}).length)) return; localStorage.setItem(KEY_SEC, JSON.stringify({ le: new Date().toISOString(), data: raw })); secoursJour = todayStr(); }
+  catch (err) {}
+}
+function lireSecours() {
+  try { var c = JSON.parse(localStorage.getItem(KEY_SEC)); return c && c.data ? { le: c.le, raw: c.data, data: normalize(JSON.parse(c.data)) } : null; } catch (err) { return null; }
+}
 var saveTimer = null;
 function persistNow() {
   clearTimeout(saveTimer); saveTimer = null;
-  try { localStorage.setItem(KEY, JSON.stringify(D)); storageOK = true; setSaved("Enregistré"); }
-  catch (err) { storageOK = false; setSaved("Échec de l'enregistrement : exporte tes données"); }
+  if (ABIME !== null) return;
+  if (secoursJour !== todayStr()) copieSecours();
+  var txt = JSON.stringify(D);
+  try {
+    try { localStorage.setItem(KEY, txt); } catch (plein) { localStorage.removeItem(KEY_SEC); localStorage.removeItem(KEY_ABIME); localStorage.setItem(KEY, txt); }
+    storageOK = true; setSaved("Enregistré");
+  } catch (err) { storageOK = false; setSaved("Échec de l'enregistrement : exporte tes données"); }
 }
 function persist() { PLAN_CACHE = {}; setSaved("Enregistrement…"); clearTimeout(saveTimer); saveTimer = setTimeout(persistNow, 250); }
 document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && saveTimer) persistNow(); });
@@ -747,9 +765,25 @@ function atlasProgres(k) {
 }
 
 /* ================= Rendu ================= */
+function viewSecours() {
+  var c = lireSecours(), h = '<div class="sheet"><h2>Tes données n\'ont pas pu être lues</h2><p class="small">Rien n\'a été effacé. Les données abîmées sont gardées de côté.</p>';
+  if (c) {
+    var t = new Date(c.le), l = valuesOf(c.data.seances).filter(hasData).sort(function (a, b) { return a.date < b.date ? 1 : -1; }), np = keysOf(c.data.pesees).length, pr = l[0] && c.data.programmes[l[0].programme], sd = pr && pr.sessions[l[0].type];
+    h += '<div class="sec-copie"><b>Copie de secours</b><span class="small">Faite le ' + esc(t.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })) + ", " + t.getHours() + " h " + pad(t.getMinutes()) + '</span><span class="small muted">' + l.length + " séance" + (l.length > 1 ? "s" : "") + " et " + np + " pesée" + (np > 1 ? "s" : "") + "." + (l[0] ? " Dernière séance : " + esc(sd ? sd.short || sd.name : "séance") + ", le " + esc(fmtShort(l[0].date)) : "") + "</span></div>" +
+      '<button type="button" class="btn primary wide" data-act="secrest">Restaurer cette copie</button>';
+  } else h += '<div class="note warn">Aucune copie de secours sur ce téléphone.</div>';
+  h += '<label class="field" for="file-prog"><span>' + (c ? "Ou importe une sauvegarde exportée" : "Importe une sauvegarde exportée") + '</span><input type="file" id="file-prog" accept=".json,application/json" data-act="import-file"></label>' +
+    '<div class="row"><button type="button" class="linkbtn" data-act="secexport">Exporter les données abîmées</button></div><div class="row"><button type="button" class="btn danger" data-act="seczero">Repartir de zéro</button></div></div>';
+  return h;
+}
 function render() {
   var y = window.scrollY; PLAN_CACHE = {};
   applyTheme();
+  if (ABIME !== null) {
+    document.getElementById("tabs").classList.add("hidden");
+    document.getElementById("masthead").innerHTML = '<div class="app-name"><span class="brand"><span>Carnet de musculation</span></span><span class="saved">Lecture impossible</span></div>';
+    app.innerHTML = viewSecours(); return;
+  }
   renderMasthead();
   var tabs = document.getElementById("tabs");
   tabs.classList.toggle("hidden", !P && !D.sansProgramme);
@@ -871,6 +905,7 @@ function viewJour() {
   if (P && todayStr() < P.debut && date === P.debut) h += '<div class="note info">Le bloc commence le ' + esc(fmtLong(P.debut)) + ". Voici la première séance.</div>";
   if (!isStandalone && !D.astuceVue) h += '<div class="note info row"><span class="grow">Installe l\'application sur ton écran d\'accueil pour l\'utiliser sans réseau et protéger tes données.</span><button type="button" class="btn small" data-act="view" data-v="reglages" data-r="ecran">Comment faire</button></div>';
   if (plan === null && P && (P.question || versionKeys().length > 1)) h += choiceSheet(w);
+  h += sauvNote();
   h += weightSheet(date);
   h += flexAsk(date) + autoTodayNote(date) + fixedRepeatNote(date);
   if (autoOn() && inBlock(date) && date > todayStr()) h += '<div class="note info">Prévision : le carnet ajuste la séance de ce jour selon tes réponses et tes séances d\'ici là.' + (plj(date).sambo === "oui" ? " Tu as indiqué y aller ce jour-là." : "") + "</div>";
@@ -1844,13 +1879,13 @@ function repChart(s, ci, fd) {
   var pk = fd.pk, items = [];
   repList(s).forEach(function (x) { var v = primVal(x.row, pk); if (v !== null) items.push({ i: x.i, v: v }); });
   if (items.length < 2) return "";
-  var W = 600, H = 170, L = 44, R = 8, T = 10, B = 26, gap = 14, nSer = 0, last = -1;
+  var W = chartW(), H = 145, L = pk === "tm" ? 44 : 38, R = 0, T = 10, B = 26, gap = 14, nSer = 0, last = -1;
   items.forEach(function (it) { if (it.i !== last) { nSer++; last = it.i; } });
   var lo = Math.min.apply(null, items.map(function (x) { return x.v; })), hi = Math.max.apply(null, items.map(function (x) { return x.v; }));
   var padv = Math.max((hi - lo) * 0.25, hi * 0.03, 1), y0 = Math.max(0, lo - padv), y1 = hi + padv * 0.4;
   var bw = (W - L - R - gap * (nSer - 1)) / items.length;
   function Y(v) { return T + (1 - (v - y0) / (y1 - y0)) * (H - T - B); }
-  var g = "", step = niceStep((y1 - y0) / 3);
+  var g = "", step = niceStep((y1 - y0) / 4);
   for (var v = Math.ceil(y0 / step) * step; v <= y1; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/><text class="lbl" x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + esc(pk === "tm" ? fmtTm(v) : fmt(v, 0)) + "</text>";
   var x = L, cur = items[0].i, start = L, labels = [];
   items.forEach(function (it, k) {
@@ -1859,7 +1894,7 @@ function repChart(s, ci, fd) {
     x += bw;
   });
   labels.push({ x: (start + x) / 2, i: cur });
-  if (labels.length > 1) labels.forEach(function (l) { g += '<text class="lbl" x="' + l.x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">Série ' + (l.i + 1) + "</text>"; });
+  if (labels.length > 1) labels.forEach(function (l) { g += '<text class="lbl" x="' + l.x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + ((W - L - R) / labels.length < 46 ? "" : "Série ") + (l.i + 1) + "</text>"; });
   return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc("Valeur de chaque répétition, de " + fmtVal(items[0].v, pk) + " à " + fmtVal(items[items.length - 1].v, pk)) + '">' + g + "</svg>";
 }
 function chargeLine(s) {
@@ -2445,8 +2480,10 @@ function forceSheet() {
   return h + '<p class="tiny muted">Calcul : charge × (1 + (reps + RIR) ÷ 30), meilleure série de chaque séance. Pour les tractions et les dips, le poids de corps est compris (les deux tiers pour les pompes). En %, chaque courbe part de ta première séance sur l\'exercice. Les exercices au temps et les «\u00a0autres exercices\u00a0» ne sont pas suivis ici.</p></section>';
 }
 function niceStep(raw) { var p = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+/* Largeur réelle du dessin : 1 unité = 1 pixel, pour que les chiffres des axes restent lisibles */
+function chartW() { return Math.max(260, Math.min(600, app.clientWidth || 390) - 74); }
 function chart(series, opt) {
-  var W = 600, H = 210, L = opt.tick ? 48 : 40, R = 14, T = 14, B = 28, tick = opt.tick || function (v) { return fmt(v); };
+  var W = chartW(), H = 165, L = opt.tick ? 46 : 34, R = 8, T = 12, B = 24, tick = opt.tick || function (v) { return fmt(v); };
   var pts = []; series.forEach(function (s) { pts = pts.concat(s.pts); });
   var ys = pts.map(function (p) { return p.y; }).concat((opt.ref || []).map(function (r) { return r.y; }));
   var x0 = P ? P.debut : null, x1 = P ? lastDay() : null;
@@ -2457,9 +2494,9 @@ function chart(series, opt) {
   var span = diffDays(x1, x0) || 1;
   function X(x) { return L + diffDays(x, x0) / span * (W - L - R); }
   function Y(y) { return T + (1 - (y - y0) / (y1 - y0)) * (H - T - B); }
-  var g = "", step = Math.max(niceStep((y1 - y0) / 4), opt.minStep || 0);
+  var g = "", step = Math.max(niceStep((y1 - y0) / 5), opt.minStep || 0);
   for (var v = Math.ceil(y0 / step) * step; v <= y1; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="lbl" x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + esc(tick(v)) + "</text>";
-  if (P && x0 >= P.debut && x1 <= lastDay()) { for (var w = 1; w <= P.semaines; w++) { var d = mondayOf(w); if (d >= x0 && d <= x1) g += '<text class="lbl" x="' + X(d) + '" y="' + (H - 8) + '" text-anchor="middle">S' + w + "</text>"; } }
+  if (P && x0 >= P.debut && x1 <= lastDay()) { var pas = Math.ceil(28 / Math.max(1, X(addDays(x0, 7)) - X(x0))); for (var w = 1; w <= P.semaines; w += pas) { var d = mondayOf(w); if (d >= x0 && d <= x1) g += '<text class="lbl" x="' + X(d) + '" y="' + (H - 8) + '" text-anchor="middle">S' + w + "</text>"; } }
   else [x0, addDays(x0, Math.round(span / 2)), x1].forEach(function (d, k) { g += '<text class="lbl" x="' + X(d) + '" y="' + (H - 8) + '" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + esc(fmtShort(d)) + "</text>"; });
   (opt.ref || []).forEach(function (r) { if (r.y >= y0 && r.y <= y1) g += '<line class="ref" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(r.y) + '" y2="' + Y(r.y) + '"/><text class="lbl" x="' + (W - R) + '" y="' + (Y(r.y) - 6) + '" text-anchor="end">' + esc(r.label) + "</text>"; });
   series.forEach(function (s) {
@@ -2513,8 +2550,8 @@ function rubBody(k) {
     case "disc": return noH2(sportsSheet());
     case "alertes": return noH2(alertesSheet());
     case "courbes": return noH2(courbesReglage()) || '<p class="small muted">Les exercices à suivre apparaissent ici après ta première séance de musculation notée.</p>';
-    case "sauv": return '<p class="small">Tes données ne sont que sur ce téléphone. Exporte une sauvegarde régulièrement, par exemple chaque dimanche, et garde-la dans Fichiers ou envoie-la-toi.</p>' +
-      '<div class="row"><button type="button" class="btn primary" data-act="export">Exporter mes données</button></div>' +
+    case "sauv": return '<p class="small">Tes données ne sont que sur ce téléphone. Exporte une sauvegarde régulièrement, par exemple chaque dimanche, et garde-la dans Fichiers ou envoie-la-toi.</p>' + sauvReglage() +
+      '<div class="row"><button type="button" class="btn primary" data-act="export">Exporter mes données</button></div><div class="scale"><div class="scale-q"><span>Me rappeler de sauvegarder</span></div><div class="seg" role="group">' + [[7, "7 jours"], [14, "14 jours"], [0, "Jamais"]].map(function (x) { return '<button type="button" data-act="sauvfreq" data-v="' + x[0] + '" aria-pressed="' + (sauvEtat().freq === x[0]) + '">' + x[1] + "</button>"; }).join("") + '</div></div>' +
       '<label class="field" for="file-prog"><span>Restaurer une sauvegarde ou importer un fichier de programme</span><input type="file" id="file-prog" accept=".json,application/json" data-act="import-file"></label>';
     case "ecran": return noH2(installHelp()) + (isStandalone ? '<p class="small muted">C\'est déjà fait : tu utilises l\'application installée.</p>' : "");
     case "donnees": return noH2(privacyNote());
@@ -4885,19 +4922,39 @@ function ask(kind) {
 }
 
 /* ================= Export / import ================= */
-function exportData() {
-  persistNow();
-  var payload = JSON.stringify({ format: "carnet-muscu-export", v: 1, exporte: new Date().toISOString(), data: D }, null, 1);
-  var name = "carnet-musculation-" + todayStr() + ".json", blob = new Blob([payload], { type: "application/json" });
-  var file = null; try { file = new File([blob], name, { type: "application/json" }); } catch (err) {}
-  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: "Sauvegarde du carnet" }).then(function () { toast("Sauvegarde exportée."); }, function () {});
-    return;
-  }
+function sauvCfg() { return D.sauv || (D.sauv = {}); }
+function sauvEtat() {
+  var c = D.sauv || {}, t = todayStr(), dern = c.le || null, prem = null, n = 0;
+  valuesOf(D.seances).forEach(function (s) {
+    if (!hasData(s) || (s.smod && s.smod.statut === "saute")) return;
+    if (!prem || s.date < prem) prem = s.date;
+    if (!dern || s.date >= dern) n++;
+  });
+  var ref = dern || prem;
+  return { le: dern, n: n, jours: ref ? Math.max(0, diffDays(t, ref)) : 0, freq: c.freq === undefined ? 7 : c.freq, tard: c.tard || null };
+}
+/* Rappel discret en haut du jour : jamais pendant une séance, seulement s'il y a du nouveau à sauvegarder */
+function sauvNote() {
+  var e = sauvEtat(), t = todayStr();
+  if (S.date !== t || !e.freq || !e.n || e.jours < e.freq || (e.tard && t < e.tard)) return "";
+  if (valuesOf(D.seances).some(function (s) { return s.date === t && hasData(s); })) return "";
+  return '<div class="sauv-mini"><span>' + (e.le ? "Dernière sauvegarde il y a " + e.jours + " j" : "Aucune sauvegarde récente") + '</span><button type="button" class="linkbtn" data-act="export">Exporter</button><button type="button" class="sauv-x" data-act="sauvtard" aria-label="Me le rappeler dans 3 jours">' + ICON_X + "</button></div>";
+}
+function sauvReglage() {
+  var e = sauvEtat();
+  return '<p class="small">' + (e.le ? "Dernière sauvegarde : <b>" + esc(e.jours ? fmtLong(e.le) : "aujourd\'hui") + "</b>." + (e.jours && e.n ? " " + e.n + " séance" + (e.n > 1 ? "s notées" : " notée") + " depuis." : "") : "Aucune sauvegarde récente.") + "</p>";
+}
+function partageFichier(texte, name, type, ok) {
+  var blob = new Blob([texte], { type: type }), file = null; try { file = new File([blob], name, { type: type }); } catch (err) {}
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: "Sauvegarde du carnet" }).then(function () { ok(); toast("Sauvegarde exportée."); }, function () {}); return; }
   var url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-  toast("Sauvegarde téléchargée : " + name);
+  ok(); toast("Sauvegarde téléchargée : " + name);
+}
+function exportData() {
+  persistNow();
+  partageFichier(JSON.stringify({ format: "carnet-muscu-export", v: 1, exporte: new Date().toISOString(), data: D }, null, 1), "carnet-musculation-" + todayStr() + ".json", "application/json", function () { var c = sauvCfg(); c.le = todayStr(); delete c.tard; persistNow(); render(); });
 }
 function importFile(file) {
   var reader = new FileReader();
@@ -4905,7 +4962,7 @@ function importFile(file) {
     var obj; try { obj = JSON.parse(reader.result); } catch (err) { toast("Ce fichier n'est pas lisible."); return; }
     if (obj && obj.format === "carnet-muscu-export" && obj.data) {
       dialog("Restaurer cette sauvegarde ?", '<p class="small">Sauvegarde du ' + esc(new Date(obj.exporte).toLocaleDateString("fr-FR")) + '. Elle remplace toutes les données actuelles de ce téléphone.</p>', [
-        { label: "Restaurer", cls: "primary", run: function () { D = normalize(obj.data); migrateCardio(); freezeAll(true); persistNow(); setActive(); S.date = initialDate(); S.mon = mondayOfDate(S.date); S.view = "jour"; render(); toast("Sauvegarde restaurée."); } },
+        { label: "Restaurer", cls: "primary", run: function () { if (ABIME !== null) { try { localStorage.setItem(KEY_ABIME, ABIME); } catch (err) {} ABIME = null; storageOK = true; } D = normalize(obj.data); var dx = new Date(obj.exporte); if (!isNaN(dx)) { sauvCfg().le = ymd(dx); delete sauvCfg().tard; } migrateCardio(); freezeAll(true); persistNow(); setActive(); S.date = initialDate(); S.mon = mondayOfDate(S.date); S.view = "jour"; render(); toast("Sauvegarde restaurée."); } },
         { label: "Annuler" }]);
       return;
     }
@@ -5367,12 +5424,17 @@ function onAct(ev) {
     case "objcancel": S.objPend = null; render(); break;
     case "objgo": if (S.objPend) objApply(); break;
     case "export": exportData(); break;
+    case "sauvtard": sauvCfg().tard = addDays(todayStr(), 3); persist(); render(); break;
+    case "sauvfreq": sauvCfg().freq = Number(b.dataset.v); persist(); render(); break;
+    case "secrest": var sc = lireSecours(); if (!sc) break; try { localStorage.setItem(KEY_ABIME, ABIME); } catch (err) {} try { localStorage.setItem(KEY, sc.raw); location.reload(); } catch (err) { toast("Restauration impossible."); } break;
+    case "secexport": partageFichier(ABIME, "carnet-donnees-abimees-" + todayStr() + ".txt", "text/plain", function () {}); break;
+    case "seczero": dialog("Repartir de zéro ?", '<p class="small">L\'application redevient vide. Les données abîmées restent de côté sur ce téléphone.</p>', [{ label: "Repartir de zéro", cls: "danger", run: function () { try { localStorage.setItem(KEY_ABIME, ABIME); } catch (err) {} ABIME = null; storageOK = true; D = emptyData(); persistNow(); setActive(); render(); } }, { label: "Annuler" }]); break;
     case "copylink": copyText(D.liens[P.id]).then(function (ok) { toast(ok ? "Lien copié." : "Copie impossible sur ce navigateur."); }); break;
     case "paste-install": var ta = document.getElementById("code-in"); tryInstallFromText(ta ? ta.value : ""); break;
     case "switchprog": D.actif = b.dataset.id; persistNow(); setActive(); S.date = initialDate(); S.mon = mondayOfDate(S.date); S.view = "jour"; render(); break;
     case "wipe":
       dialog("Effacer toutes les données ?", '<p class="small">Le programme, les séances, les pesées et les bilans de ce téléphone seront supprimés. Cette action est définitive.</p>', [
-        { label: "Effacer", cls: "danger", run: function () { D = emptyData(); try { localStorage.removeItem(KEY); } catch (err) {} setActive(); S.view = "jour"; render(); toast("Données effacées."); } },
+        { label: "Effacer", cls: "danger", run: function () { D = emptyData(); try { [KEY, KEY_SEC, KEY_ABIME].forEach(function (k) { localStorage.removeItem(k); }); } catch (err) {} setActive(); S.view = "jour"; render(); toast("Données effacées."); } },
         { label: "Annuler", cls: "primary" }]);
       break;
     case "update": if (swReg && swReg.waiting) swReg.waiting.postMessage("skipWaiting"); break;
@@ -5457,6 +5519,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 
 /* ================= Démarrage ================= */
+copieSecours();
 var migrated = migrateCardio();
 if (freezeAll(true) || migrated) persistNow();
 render();
