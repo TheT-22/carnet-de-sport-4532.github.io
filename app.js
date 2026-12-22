@@ -182,7 +182,8 @@ var CATALOGUE = [
     { k: "sdt-trap", n: "Soulevé de terre, trap bar", gr: "jambes", mu: { quadri: 1, ischios: 0.5, trapezes: 0.5 } },
     { k: "sdt-sumo", n: "Soulevé de terre sumo", gr: "jambes", mu: { quadri: 1, ischios: 0.5, trapezes: 0.5 } },
     { k: "hip-thrust", n: "Hip thrust", gr: "jambes", mu: { ischios: 0.5 } },
-    { k: "leg-curl", n: "Leg curl", gr: "jambes", mu: { ischios: 1 } },
+    { k: "leg-curl-assis", n: "Leg curl assis", gr: "jambes", mu: { ischios: 1 } },
+    { k: "leg-curl-allonge", n: "Leg curl allongé", gr: "jambes", mu: { ischios: 1 } },
     { k: "mollets", n: "Mollets", gr: "jambes", mu: { mollets: 1 } },
     { k: "squat-pdc", n: "Squat au poids du corps", bw: true, gr: "jambes", mu: { quadri: 1 } },
     { k: "squat-lent", n: "Squat au poids du corps, descente en 4 s", bw: true, gr: "jambes", mu: { quadri: 1 } },
@@ -210,7 +211,7 @@ var BANK_MATCH = [
   ["pompes-table", ["pompe", "table"]], ["pompes-genoux", ["pompe", "genou"]], ["pompes-chaise", ["pompe", "chaise"]], ["pompes-pieds", ["pompe", "pieds"]],
   ["squat-1j", ["squat", "une jambe"]], ["squat-lent", ["squat", "descente"]], ["squat-pdc", ["squat", "poids du corps"]], ["fente-bulg-pdc", ["fente bulgare", "poids du corps"]],
   ["fentes-arr", ["fentes arriere"]], ["pont-1j", ["pont fessier", "jambe"]], ["pont", ["pont fessier"]], ["crunch", ["crunch"]], ["chaise", ["chaise contre"]],
-  ["oiseau-machine", ["oiseau", "machine"]], ["oiseau-machine", ["pec deck inverse"]], ["leg-curl", ["leg curl"]], ["pec-deck", ["pec deck"]], ["face-pull", ["face pull"]], ["hip-thrust", ["hip thrust"]],
+  ["oiseau-machine", ["oiseau", "machine"]], ["oiseau-machine", ["pec deck inverse"]], ["leg-curl-allonge", ["leg curl", "allonge"]], ["leg-curl", ["leg curl"]], ["pec-deck", ["pec deck"]], ["face-pull", ["face pull"]], ["hip-thrust", ["hip thrust"]],
   ["gainage-lat", ["gainage", "lateral"]], ["gainage", ["gainage"]],
   ["dc-smith", ["developpe couche", "smith"]], ["di-smith", ["developpe incline", "smith"]], ["dm-smith", ["developpe militaire", "smith"]],
   ["chest-incl-guide", ["chest press", "incline", "guidee"]], ["chest-incl-disques", ["chest press", "incline"]], ["chest-decl-disques", ["chest press", "decline"]], ["chest-guide", ["chest press", "guidee"]], ["chest-disques", ["chest press"]],
@@ -242,6 +243,7 @@ function bankMatch(name) {
 /* Code tel qu'il est enregistré (ancien code éventuel), puis code actuel de la bibliothèque */
 function rawCat(e) { if (!e) return ""; if (e.cat && CAT[e.cat]) return e.cat; return bankMatch(e.name); }
 function exCat(e) { return catK(rawCat(e)); }
+function nomEx(e) { return e.name === "Leg curl" ? CAT["leg-curl"].n : e.name; }
 /* Pictogrammes des exercices (générés, grille 48 × 48) */
 var PICTO = {
   "dc-barre": "<polyline points=\"6,32 40,32\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"9,32 9,46\" class=\"e\" stroke-width=\"1.8\"/><polyline points=\"37,32 37,46\" class=\"e\" stroke-width=\"1.8\"/><circle cx=\"37\" cy=\"28.4\" r=\"3.4\" class=\"kf\"/><polyline points=\"32,30 16,30 8,27 10,46\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"32,30 32,22 32,15\" class=\"k\" stroke-width=\"3.2\"/><circle cx=\"32\" cy=\"14\" r=\"4.4\" class=\"e\" stroke-width=\"2.2\"/><circle cx=\"32\" cy=\"14\" r=\"1.1\" class=\"ef\"/>",
@@ -337,7 +339,8 @@ var PICTO = {
   "sdt-trap": "<polyline points=\"6,35 12,29 36,29 42,35 36,41 12,41 6,35\" class=\"e\" stroke-width=\"1.6\"/><polyline points=\"2,35 6,35\" class=\"e\" stroke-width=\"1.6\"/><polyline points=\"42,35 46,35\" class=\"e\" stroke-width=\"1.6\"/><polyline points=\"3,31 3,39\" class=\"e\" stroke-width=\"3\"/><polyline points=\"45,31 45,39\" class=\"e\" stroke-width=\"3\"/><circle cx=\"24\" cy=\"13\" r=\"3.4\" class=\"kf\"/><polyline points=\"15,25 19,19 29,19 33,25\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"15,25 13,34\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"33,25 35,34\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"24,19 24,31\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"19,46 17,35 24,31 31,35 29,46\" class=\"k\" stroke-width=\"3.2\"/>",
   "sdt-sumo": "<polyline points=\"3,40 45,40\" class=\"e\" stroke-width=\"2\"/><polyline points=\"4.5,35.5 4.5,44.5\" class=\"e\" stroke-width=\"3\"/><polyline points=\"43.5,35.5 43.5,44.5\" class=\"e\" stroke-width=\"3\"/><circle cx=\"24\" cy=\"13\" r=\"3.4\" class=\"kf\"/><polyline points=\"19,31 19,19 29,19 29,31\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"19,31 20,39\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"29,31 28,39\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"24,19 24,32\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"8,46 10,34 24,32 38,34 40,46\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/>",
   "hip-thrust": "<polyline points=\"2,28 12,28\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"5,28 5,46\" class=\"e\" stroke-width=\"1.8\"/><circle cx=\"9\" cy=\"22\" r=\"3.4\" class=\"kf\"/><polyline points=\"12,27 26,30 36,30 38,46\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"12,27 24,30\" class=\"k\" stroke-width=\"3.2\"/><circle cx=\"26\" cy=\"25.5\" r=\"4.4\" class=\"e\" stroke-width=\"2.2\"/><circle cx=\"26\" cy=\"25.5\" r=\"1.1\" class=\"ef\"/><polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/>",
-  "leg-curl": "<polyline points=\"6,30 40,30\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"9,30 9,46\" class=\"e\" stroke-width=\"1.8\"/><polyline points=\"37,30 37,46\" class=\"e\" stroke-width=\"1.8\"/><circle cx=\"38\" cy=\"25\" r=\"3.4\" class=\"kf\"/><polyline points=\"33,27 18,27 11,27 11,15\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"33,27 33,33 36,37\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"9,14 13,14\" class=\"e\" stroke-width=\"3\"/>",
+  "leg-curl-assis": "<polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/><polyline points=\"6,15 8.5,35 22,35\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"13,35 13,46\" class=\"e\" stroke-width=\"1.8\"/><polyline points=\"25,26.6 31.5,26.6\" class=\"e\" stroke-width=\"3\"/><polyline points=\"29,31 33.5,46\" class=\"e\" stroke-width=\"1.8\"/><circle cx=\"13.2\" cy=\"10.6\" r=\"3.4\" class=\"kf\"/><polyline points=\"11.6,16.6 13.4,31.4 29.5,31.4 24.4,42.4\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"11.6,16.6 16.4,24 22.4,25.4\" class=\"k\" stroke-width=\"3.2\"/><circle cx=\"21\" cy=\"40.6\" r=\"2.7\" class=\"ef\"/>",
+  "leg-curl-allonge": "<polyline points=\"6,30 40,30\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"9,30 9,46\" class=\"e\" stroke-width=\"1.8\"/><polyline points=\"37,30 37,46\" class=\"e\" stroke-width=\"1.8\"/><circle cx=\"38\" cy=\"25\" r=\"3.4\" class=\"kf\"/><polyline points=\"33,27 18,27 11,27 11,15\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"33,27 33,33 36,37\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"9,14 13,14\" class=\"e\" stroke-width=\"3\"/>",
   "mollets": "<polyline points=\"16,44 31,44\" class=\"e\" stroke-width=\"4\"/><circle cx=\"23\" cy=\"8\" r=\"3.4\" class=\"kf\"/><polyline points=\"23,13.5 23,29 23,36.5 24,43 28,43\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"23,13.5 23,22 23,30\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"23,28.8 23,35.2\" class=\"e\" stroke-width=\"2\"/><polyline points=\"20.8,28.8 25.2,28.8\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"20.8,35.2 25.2,35.2\" class=\"e\" stroke-width=\"2.8\"/><polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/>",
   "squat-pdc": "<circle cx=\"28\" cy=\"11\" r=\"3.4\" class=\"kf\"/><polyline points=\"25,16.5 16,30 28,34 22,46\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"25,16.5 40,18\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/>",
   "squat-lent": "<circle cx=\"28\" cy=\"11\" r=\"3.4\" class=\"kf\"/><polyline points=\"25,16.5 16,30 28,34 22,46\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"25,16.5 40,18\" class=\"k\" stroke-width=\"3.2\"/><polyline points=\"3,46.5 45,46.5\" class=\"e\" stroke-width=\"1.2\"/><circle cx=\"9\" cy=\"10\" r=\"4.6\" class=\"e\" stroke-width=\"1.4\"/><polyline points=\"9,7.2 9,10 11,11.2\" class=\"e\" stroke-width=\"1.3\"/>",
@@ -368,7 +371,7 @@ var RIR_MAX_SERIE = 4;
 var CAT = {}, CAT_ORDER = {};
 CATALOGUE.forEach(function (g) { g.ex.forEach(function (c) { CAT_ORDER[c.k] = keysOf(CAT).length; CAT[c.k] = c; }); });
 /* Anciens codes retirés de la liste : les séances et programmes qui les citent pointent vers l'exercice qui les remplace */
-var CAT_ALIAS = { "ecarte-poulie": "ecarte-poulie-mi", "ext-poulie": "ext-pb-barre", "ext-tete": "ext-pt-corde", "row-machine-disques": "row-machine-serree", "sdt": "sdt-conv", "tirage-vert": "tirage-vert-large", "tirage-horiz": "tirage-horiz-serre" };
+var CAT_ALIAS = { "ecarte-poulie": "ecarte-poulie-mi", "ext-poulie": "ext-pb-barre", "ext-tete": "ext-pt-corde", "leg-curl": "leg-curl-assis", "row-machine-disques": "row-machine-serree", "sdt": "sdt-conv", "tirage-vert": "tirage-vert-large", "tirage-horiz": "tirage-horiz-serre" };
 keysOf(CAT_ALIAS).forEach(function (k) { CAT[k] = CAT[CAT_ALIAS[k]]; CAT_ORDER[k] = CAT_ORDER[CAT_ALIAS[k]]; });
 function catK(k) { return k && CAT[k] ? CAT[k].k : k; }
 var LIBRE = "LIBRE";
@@ -1129,7 +1132,7 @@ function varGarde(id, exId, d) {
 }
 /* Exercice remplacé : l'exercice prévu est barré, suivi du nom de celui qui a été fait. Vide si le nom n'est pas encore choisi. */
 function rempNom(mod, rp) { return mod && mod.statut === "remplace" && rp ? (CAT[rempCat(rp)] ? CAT[rempCat(rp)].n : rp.nom || "") : ""; }
-function titreEx(e, rn) { return rn ? '<s class="ex-old">' + esc(e.name) + '</s><span class="ex-new"><span role="img" aria-label="remplacé par">↳</span> ' + esc(rn) + "</span>" : esc(e.name); }
+function titreEx(e, rn) { return rn ? '<s class="ex-old">' + esc(nomEx(e)) + '</s><span class="ex-new"><span role="img" aria-label="remplacé par">↳</span> ' + esc(rn) + "</span>" : esc(nomEx(e)); }
 function modPanel(e, p, s, id, mod, planned, rirT, date) {
   var h = '<div class="panel">';
   h += '<div class="scale"><div class="scale-q"><span>Que s\'est-il passé ?</span></div>' + seg("seances", id, "mods." + e.id + ".statut", [{ v: "remplace", l: "Remplacé par un autre" }, { v: "saute", l: "Sauté" }], mod.statut) + "</div>";
@@ -1202,7 +1205,7 @@ function progEx(s, id) {
   var fe = s.plan ? s.plan.ex.filter(function (e) { return e.id === id; })[0] : null;
   var e = fe || pe; if (!e) return null;
   var cat = exCat(fe) || exCat(pe), c = CAT[cat];
-  return { id: id, name: e.name, bw: !!e.bw, cat: cat,
+  return { id: id, name: nomEx(e), bw: !!e.bw, cat: cat,
     mu: (c && c.mu) || (fe && fe.mu) || (pe && pe.mu) || null, gr: (c && c.gr) || (fe && fe.gr) || (pe && pe.gr) || "" };
 }
 function catRows(s, k) {
@@ -1356,7 +1359,7 @@ var FAMILLES = [
   ["Poussée", [["Développés couché et incliné", "dc-barre dc-halt di-barre di-halt dd-barre dc-smith di-smith"], ["Chest press (machine)", "chest-disques chest-incl-disques chest-decl-disques chest-guide chest-incl-guide"], ["Épaules", "dm-barre dm-halt dm-smith shoulder-disques shoulder-guide landmine el-lat el-lat-poulie el-lat-machine el-front"], ["Écartés", "ecarte-poulie-haute ecarte-poulie-mi ecarte-poulie-basse pec-deck"], ["Pompes et dips", "pompes pompes-serrees pompes-table pompes-chaise pompes-genoux pompes-pieds dips dips-assist"]]],
   ["Tirage", [["Tractions", "tractions tractions-neutre tractions-supi tractions-assist"], ["Tirage vertical", "tirage-vert-large tirage-vert-serre tirage-vert-supi tirage-vert-1b tirage-vert-div pullover-poulie"], ["Tirage horizontal et rowing", "tirage-horiz-serre tirage-horiz-large tirage-horiz-1b row-barre row-1b row-inv tbar-poitrine row-machine-large row-machine-serree row-guide-large row-guide-serree row-div"], ["Haut du dos", "face-pull oiseau oiseau-machine shrug"]]],
   ["Bras", [["Biceps", "curl-barre curl-halt curl-incl"], ["Triceps", "ext-pb-corde ext-pb-v ext-pb-barre ext-pb-inv ext-pb-1b ext-pb-1b-nu ext-pt-corde ext-pt-barre ext-pt-1b ext-katana kickback-poulie ext-croisee ext-banc-poulie ext-halt"]]],
-  ["Jambes", [["Squats et presses", "squat front-squat squat-halt hack-squat pendulum-squat presse-incl presse-horiz squat-pdc squat-lent squat-1j"], ["Fentes", "fentes fentes-arr fente-bulg fente-bulg-pdc"], ["Soulevés de terre", "sdt-conv sdt-trap sdt-sumo sdtr-barre sdtr-halt"], ["Fessiers et ischios", "hip-thrust pont pont-1j leg-curl"], ["Mollets", "mollets"]]],
+  ["Jambes", [["Squats et presses", "squat front-squat squat-halt hack-squat pendulum-squat presse-incl presse-horiz squat-pdc squat-lent squat-1j"], ["Fentes", "fentes fentes-arr fente-bulg fente-bulg-pdc"], ["Soulevés de terre", "sdt-conv sdt-trap sdt-sumo sdtr-barre sdtr-halt"], ["Leg curls", "leg-curl-assis leg-curl-allonge"], ["Fessiers", "hip-thrust pont pont-1j"], ["Mollets", "mollets"]]],
   ["Tronc", [["Gainage et abdos", "gainage gainage-lat crunch releve"], ["Bas du dos", "superman ext-lombaire"], ["Au temps", "chaise"]]]
 ];
 var EX_FAM = {};
@@ -2612,7 +2615,7 @@ drawerEl().addEventListener("focusout", function () {
 /* Modèles vérifiés (Schoenfeld 2017 ; Pelland 2026 ; ACSM 2026) : environ 10 séries fractionnées
    par muscle et par semaine, séances de 1 h 15 au plus, échauffement de 10 min compris.
    L'objectif ne change pas les exercices : répétitions, RIR, repos et, en force, séries d'isolation. */
-var ISO_K = ["superman", "hip-thrust", "el-lat", "el-lat-poulie", "ecarte-poulie", "ecarte-poulie-haute", "ecarte-poulie-mi", "ecarte-poulie-basse", "pec-deck", "curl-barre", "curl-halt", "curl-incl", "ext-poulie", "ext-tete", "ext-pb-corde", "ext-pb-v", "ext-pb-barre", "ext-pb-inv", "ext-pb-1b", "ext-pb-1b-nu", "ext-pt-corde", "ext-pt-barre", "ext-pt-1b", "ext-katana", "kickback-poulie", "ext-croisee", "ext-banc-poulie", "ext-halt", "face-pull", "leg-curl", "mollets", "oiseau", "gainage", "gainage-lat", "releve"];
+var ISO_K = ["superman", "hip-thrust", "el-lat", "el-lat-poulie", "ecarte-poulie", "ecarte-poulie-haute", "ecarte-poulie-mi", "ecarte-poulie-basse", "pec-deck", "curl-barre", "curl-halt", "curl-incl", "ext-poulie", "ext-tete", "ext-pb-corde", "ext-pb-v", "ext-pb-barre", "ext-pb-inv", "ext-pb-1b", "ext-pb-1b-nu", "ext-pt-corde", "ext-pt-barre", "ext-pt-1b", "ext-katana", "kickback-poulie", "ext-croisee", "ext-banc-poulie", "ext-halt", "face-pull", "leg-curl", "leg-curl-assis", "leg-curl-allonge", "mollets", "oiseau", "gainage", "gainage-lat", "releve"];
 var UNI_K = ["row-1b", "fente-bulg"];
 var MATS = [{ v: "salle", l: "Salle complète" }, { v: "halt", l: "Haltères et banc" }, { v: "street", l: "Street workout" }, { v: "corps", l: "Sans matériel" }];
 var OBJS = [
@@ -4581,7 +4584,7 @@ function chgItems(date, type, s) {
   var list = s.plan ? s.plan.ex.map(function (x) { return { e: x, p: x.p }; }) : (def.ex || []).map(function (e) { return { e: e, p: presc(e, w) }; });
   list.forEach(function (it) {
     var e = it.e, p = it.p, rows = s.sets && s.sets[e.id], cible = p ? p.sets + " × " + p.reps : "";
-    if (rowsN(rows)) out.push({ k: exCat(e), nom: e.name, mu: e.mu || (CAT[exCat(e)] || {}).mu || null, rows: rows, cible: cible });
+    if (rowsN(rows)) out.push({ k: exCat(e), nom: nomEx(e), mu: e.mu || (CAT[exCat(e)] || {}).mu || null, rows: rows, cible: cible });
     var rp = s.remp && s.remp[e.id];
     if (rp && rowsN(rp.sets)) { var rk = rempCat(rp); out.push({ k: rk, nom: rk && CAT[rk] ? CAT[rk].n : rp.nom || e.name, mu: (rk && CAT[rk] ? CAT[rk].mu : null) || e.mu || null, rows: rp.sets, cible: cible }); }
   });
@@ -4842,7 +4845,7 @@ function planText(date) {
     var def = P.sessions[t];
     if (!def) return t;
     if (isReplaced(date, t)) return def.name + " : remplacée aujourd'hui par une séance libre (" + lieuLabel(lib.lieu).toLowerCase() + ").";
-    if (def.kind === "muscu") return def.name + " :\n" + def.ex.map(function (e) { var p = presc(e, w); if (!p) return null; var sg = suggestion(e, p, date); return "  " + e.id + " " + e.name + " : " + p.sets + "×" + p.reps + (p.load ? ", " + p.load : "") + ", RIR " + p.rir + (sg ? " (charge conseillée " + loadLabel(e, sg.load) + ")" : ""); }).filter(Boolean).join("\n");
+    if (def.kind === "muscu") return def.name + " :\n" + def.ex.map(function (e) { var p = presc(e, w); if (!p) return null; var sg = suggestion(e, p, date); return "  " + e.id + " " + nomEx(e) + " : " + p.sets + "×" + p.reps + (p.load ? ", " + p.load : "") + ", RIR " + p.rir + (sg ? " (charge conseillée " + loadLabel(e, sg.load) + ")" : ""); }).filter(Boolean).join("\n");
     if (def.kind === "course") { var cp = def.plan[w - 1] || def.plan[def.plan.length - 1], fl = cp.fr ? fmtLine(cp.fr) : ""; return def.name + " : " + cp.texte + (fl ? " (format : " + fl + (cp.fr.viseTxt ? ", visé " + cp.fr.viseTxt + " par répétition" : "") + ")" : ""); }
     return def.name;
   });
@@ -4958,7 +4961,7 @@ function bilLine(s) {
     for (var i = 0; i < L.length; i++) {
       var rows = rowsOk(s.sets[L[i].e.id]); if (!rows.length) continue;
       var e = L[i].e, p = L[i].p, top = topLoad(rows), rirs = rows.map(function (x) { return toNum(x.rir); }).filter(function (x) { return x !== null; });
-      o.txt = e.name + " : " + loadLabel(e, top) + " × " + rows.map(function (x) { return toNum(x.r); }).join(", ");
+      o.txt = nomEx(e) + " : " + loadLabel(e, top) + " × " + rows.map(function (x) { return toNum(x.r); }).join(", ");
       if (rirs.length) o.droite = "RIR " + fmt(Math.min.apply(null, rirs));
       if (p && p.repsN && !e.time && rows.some(function (x) { return toNum(x.r) < p.repsN; })) { o.ko = true; o.droite = "sous la cible"; }
       break;
