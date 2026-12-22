@@ -1,6 +1,6 @@
 /* Service worker : met l'application en cache pour l'utiliser sans réseau.
    Il ne met en cache que les fichiers de l'application, jamais les données de l'utilisateur. */
-var CACHE = "carnet-muscu-1.27.0";
+var CACHE = "carnet-muscu-1.28.0";
 /* Le corps en 3D (8 Mo) a son propre cache : il ne se retélécharge pas à chaque mise à jour de l'application. */
 var MODELES = "carnet-atlas-modeles-1";
 var GLB = ["atlas/muscles.glb", "atlas/squelette.glb"];

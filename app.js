@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.27.0";
+var APP_VERSION = "1.28.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -2123,7 +2123,7 @@ function enduranceSheets() {
     if (keys.length > 1) h += '<div class="seg chips" role="group">' + keys.map(function (k) { return '<button type="button" data-act="fracsel" data-k="' + esc(k) + '" aria-pressed="' + (k === sel) + '">' + esc(sigs[k].label) + "</button>"; }).join("") + "</div>";
     else h += '<p class="small"><b>' + esc(e.label) + "</b></p>";
     var pts = e.pts.sort(function (a, b) { return a.x < b.x ? -1 : 1; });
-    h += chart([{ pts: pts, cls: "s-plate", dots: true, line: true }], pk === "tm" ? { unit: "par répétition", minStep: 5, tick: function (v) { return fmtTm(v); } } : { unit: pk === "d" ? "m" : pk === "p" ? "W" : "km/h" });
+    h += chart([{ pts: pts, cls: "s-plate", dots: true, line: true, inf: function (p) { return ["Moyenne par répétition", fmtVal(p.y, pk), "", fmtJour(p.x)]; } }], pk === "tm" ? { unit: "par répétition", minStep: 5, tick: function (v) { return fmtTm(v); } } : { unit: pk === "d" ? "m" : pk === "p" ? "W" : "km/h" });
     h += '<div class="log">' + pts.slice().reverse().slice(0, 6).map(function (p) {
       return '<div class="log-item"><div class="row"><b>' + esc(fmtShort(p.x)) + "</b><span>" + esc(fmtVal(p.y, pk)) + (p.drop ? " · " + (p.drop.pct > 0 ? (pk === "tm" ? "plus lent" : "hausse") : (pk === "tm" ? "plus rapide" : "baisse")) + " de " + fmt(Math.abs(p.drop.pct), 0) + " %" : "") + "</span></div></div>";
     }).join("") + "</div>";
@@ -2384,7 +2384,8 @@ function viewProgres() {
   var avgs = [];
   if (weights.length) for (var m = mondayOfDate(weights[0].x); m <= weights[weights.length - 1].x; m = addDays(m, 7)) { var a = weekAvg(m); if (a) avgs.push({ x: addDays(m, 3), y: a }); }
   h += objectifsSheet() + pointSheet();
-  h += '<section class="sheet"><h2>Poids</h2>' + (weights.length ? chart([{ pts: weights, cls: "s-steel", dots: true, line: false, soft: true }, { pts: avgs, cls: "s-plate", dots: true, line: true }], { unit: "kg", ref: P && P.poidsMax ? [{ y: P.poidsMax, label: fmt(P.poidsMax) + " kg, plafond" }] : [] }) +
+  h += '<section class="sheet"><h2>Poids</h2>' + (weights.length ? chart([{ pts: weights, cls: "s-steel", dots: true, line: false, soft: true, inf: function (p) { return ["Pesée", fmt(p.y, 2) + " kg", "", fmtJour(p.x)]; } },
+    { pts: avgs, cls: "s-plate", dots: true, line: true, inf: function (p, i) { var m = mondayOfDate(p.x); return ["Moyenne de la semaine", fmt(p.y, 2) + " kg", "", "du " + fmtShort(m) + " au " + fmtShort(addDays(m, 6)) + (i ? " · " + signed(p.y - avgs[i - 1].y, 2) + " kg depuis la précédente" : "")]; } }], { unit: "kg", ref: P && P.poidsMax ? [{ y: P.poidsMax, label: fmt(P.poidsMax) + " kg, plafond" }] : [] }) +
     '<div class="legend"><span><i class="k-steel"></i>pesées</span><span><i class="k-plate"></i>moyenne de la semaine</span></div>' : '<p class="small muted">Pas encore de pesée. Note ton poids chaque matin dans Aujourd\'hui.</p>') + "</section>";
   h += forceSheet();
   h += volumeSheet();
@@ -2408,7 +2409,7 @@ function mensuSheet() {
   var h = '<section class="sheet"><h2>Mensurations</h2>';
   if (!any) return h + '<p class="small muted">Aucune mesure pour l\'instant. Note tes mensurations le jour du départ, puis toutes les 2 à 4 semaines : dans Aujourd\'hui, « Ajouter une séance » puis « Mensurations ».</p></section>';
   h += '<p class="small muted">Écart en centimètres depuis ta première mesure, pour comparer les quatre tours sur la même échelle.</p>';
-  h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true }; }), { unit: "cm", ref: [{ y: 0, label: "première mesure" }] });
+  h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true, inf: function (p, i) { return [s.label, fmt(s.raw[i].y, 1) + " cm", "", fmtJour(p.x) + (i ? " · " + signed(p.y, 1) + " cm depuis le départ" : "")]; } }; }), { unit: "cm", ref: [{ y: 0, label: "première mesure" }] });
   h += '<div class="legend">' + series.map(function (s) {
     if (!s.raw.length) return '<span><i class="' + s.key + '"></i>' + esc(s.label) + " : pas encore mesuré</span>";
     var last = s.raw[s.raw.length - 1], d = s.pts[s.pts.length - 1].y;
@@ -2558,10 +2559,11 @@ function curveIndex() {
   function add(key, name, order, bw, bwf, s, rows, hollow) {
     if (!rows.length) return;
     var bwv = bw ? bodyweight(s.date) * (bwf || 1) : 0, best = 0;
-    rows.forEach(function (r) { var rir = toNum(r.rir) !== null ? toNum(r.rir) : 2; best = Math.max(best, e1rm(toNum(r.c) + bwv, toNum(r.r), rir)); });
+    var ser = "";
+    rows.forEach(function (r) { var ri = toNum(r.rir), ch = toNum(r.c) || 0, y = e1rm(toNum(r.c) + bwv, toNum(r.r), ri !== null ? ri : 2); if (y > best) { best = y; ser = (bw && !ch ? "poids de corps" : (bw && ch > 0 ? "+" : "") + fmt(ch, 2) + " kg") + " × " + fmt(toNum(r.r)) + (ri !== null ? ", RIR " + fmt(ri) : ""); } });
     if (!best) return;
     var c = idx[key] || (idx[key] = { key: key, name: name, order: order, byDate: {} }), prev = c.byDate[s.date];
-    if (!prev || best > prev.y) c.byDate[s.date] = { x: s.date, y: best, hollow: hollow };
+    if (!prev || best > prev.y) c.byDate[s.date] = { x: s.date, y: best, hollow: hollow, ser: ser };
   }
   valuesOf(D.seances).forEach(function (s) {
     if ((!s.sets && !s.remp) || !forceOk(s)) return;
@@ -2643,7 +2645,7 @@ function forceSheet() {
   if (!sel.length) h += '<p class="small muted">Aucun exercice affiché pour l\'instant.</p>';
   else if (!series.some(function (s) { return s.pts.length; })) h += '<p class="small muted">Pas encore de séance notée sur ces exercices.</p>';
   else {
-    h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true }; }), mode === "pct" ? { unit: "%", ref: [{ y: 0, label: "départ" }], tick: function (v) { return signed(v, 0) + "\u00a0%"; } } : { unit: "kg" });
+    h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true, inf: function (p, i) { var q = s.raw[i]; return [s.name, fmt(q.y) + " kg", signed((q.y / s.raw[0].y - 1) * 100, 1) + " %", fmtShort(q.x) + " · " + q.ser + (q.hollow ? " · séance libre" : "")]; } }; }), mode === "pct" ? { unit: "%", ref: [{ y: 0, label: "départ" }], tick: function (v) { return signed(v, 0) + "\u00a0%"; } } : { unit: "kg" });
     if (series.some(function (s) { return s.pts.some(function (p) { return p.hollow; }); })) h += '<div class="legend"><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>à la salle</span><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>séance libre</span></div>';
   }
   h += courbeLignes(idx, sel);
@@ -2651,6 +2653,47 @@ function forceSheet() {
 }
 function niceStep(raw) { var p = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 /* Largeur réelle du dessin : 1 unité = 1 pixel, pour que les chiffres des axes restent lisibles */
+function fmtJour(d) { return parse(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); }
+/* ---------- Toucher une courbe : bulle avec les données de la seule série touchée ----------
+   data-gr = [{ n: série, l: ligne ou points seuls, c: classe, p: [[x, y, nom, valeur, écart, détail], …] }] */
+var GR = null; /* geste en cours : { svg, d, x, y, n: série suivie, id, glisse } */
+function grDist(s, x, y) {
+  var m = Infinity;
+  s.p.forEach(function (p, i) {
+    m = Math.min(m, Math.hypot(p[0] - x, p[1] - y));
+    var q = s.l && s.p[i + 1]; if (!q || x < p[0] || x > q[0] || q[0] === p[0]) return;
+    var pente = (q[1] - p[1]) / (q[0] - p[0]); m = Math.min(m, Math.abs(p[1] + (x - p[0]) * pente - y) / Math.hypot(1, pente));
+  });
+  return m;
+}
+/* Série la plus proche du doigt. Retoucher au même endroit passe à la courbe voisine si plusieurs se superposent. */
+function grChoix(d, x, y, avant) {
+  var l = d.map(function (s) { return { n: s.n, m: grDist(s, x, y) }; }).sort(function (a, b) { return a.m - b.m; }); if (!l.length) return null;
+  if (avant && Math.hypot(avant.x - x, avant.y - y) < 18) { var pr = l.filter(function (o) { return o.m <= l[0].m + 14; }).map(function (o) { return o.n; }).sort(), k = pr.indexOf(avant.n); if (k >= 0 && pr.length > 1) return pr[(k + 1) % pr.length]; }
+  return l[0].n;
+}
+function grEfface(sauf) {
+  Array.prototype.forEach.call(document.querySelectorAll(".gr-w.on"), function (w) {
+    if (w === sauf) return;
+    w.classList.remove("on"); Array.prototype.forEach.call(w.querySelectorAll(".gr-bul, .curs"), function (e) { e.remove(); }); Array.prototype.forEach.call(w.querySelectorAll("g.vu"), function (g) { g.classList.remove("vu"); });
+  });
+}
+function grMontre(svg, d, n, x) {
+  var s = d.filter(function (o) { return o.n === n; })[0], w = svg.parentNode, best = null; if (!s) return;
+  s.p.forEach(function (p) { if (!best || Math.abs(p[0] - x) < Math.abs(best[0] - x)) best = p; }); if (!best) return;
+  grEfface(w); w.classList.add("on");
+  Array.prototype.forEach.call(svg.querySelectorAll("g[data-s]"), function (g) { g.classList.toggle("vu", Number(g.dataset.s) === n); });
+  var c = svg.querySelector(".curs"); if (!c) { c = document.createElementNS("http://www.w3.org/2000/svg", "g"); c.setAttribute("class", "curs"); svg.appendChild(c); }
+  var vb = svg.viewBox.baseVal;
+  c.innerHTML = '<line x1="' + best[0] + '" x2="' + best[0] + '" y1="0" y2="' + (vb.height - 24) + '"/><circle class="' + s.c + '" cx="' + best[0] + '" cy="' + best[1] + '" r="6.5"/>';
+  var b = w.querySelector(".gr-bul"); if (!b) { b = document.createElement("div"); b.className = "gr-bul"; b.setAttribute("role", "status"); w.appendChild(b); }
+  b.innerHTML = "<span>" + esc(best[2]) + "</span><b>" + esc(best[3]) + (best[4] ? "<em>" + esc(best[4]) + "</em>" : "") + "</b><small>" + esc(best[5]) + "</small>";
+  /* en haut du cadre, ou juste au-dessus du point quand il est haut ; sans sortir des bords */
+  var k = w.clientWidth / vb.width;
+  b.style.left = Math.max(0, Math.min(w.clientWidth - b.offsetWidth, best[0] * k - b.offsetWidth / 2)) + "px";
+  b.style.top = Math.min((best[1] - 14) * k - b.offsetHeight, 0) + "px";
+}
+function grPos(ev, svg) { var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) / r.width * vb.width, y: (ev.clientY - r.top) / r.height * vb.height }; }
 function chartW() { return Math.max(260, Math.min(600, app.clientWidth || 390) - 74); }
 function chart(series, opt) {
   var W = chartW(), H = 165, L = opt.tick ? 46 : 34, R = 8, T = 12, B = 24, tick = opt.tick || function (v) { return fmt(v); };
@@ -2669,11 +2712,15 @@ function chart(series, opt) {
   if (P && x0 >= P.debut && x1 <= lastDay()) { var pas = Math.ceil(28 / Math.max(1, X(addDays(x0, 7)) - X(x0))); for (var w = 1; w <= P.semaines; w += pas) { var d = mondayOf(w); if (d >= x0 && d <= x1) g += '<text class="lbl" x="' + X(d) + '" y="' + (H - 8) + '" text-anchor="middle">S' + w + "</text>"; } }
   else [x0, addDays(x0, Math.round(span / 2)), x1].forEach(function (d, k) { g += '<text class="lbl" x="' + X(d) + '" y="' + (H - 8) + '" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + esc(fmtShort(d)) + "</text>"; });
   (opt.ref || []).forEach(function (r) { if (r.y >= y0 && r.y <= y1) g += '<line class="ref" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(r.y) + '" y2="' + Y(r.y) + '"/><text class="lbl" x="' + (W - R) + '" y="' + (Y(r.y) - 6) + '" text-anchor="end">' + esc(r.label) + "</text>"; });
-  series.forEach(function (s) {
+  var inf = [];
+  series.forEach(function (s, n) {
+    g += '<g data-s="' + n + '">';
+    if (s.inf) inf.push({ n: n, l: s.line ? 1 : 0, c: s.cls, p: s.pts.map(function (p, i) { return [Math.round(X(p.x) * 10) / 10, Math.round(Y(p.y) * 10) / 10].concat(s.inf(p, i)); }) });
     if (s.line && s.pts.length > 1) g += '<polyline class="' + s.cls + '" points="' + s.pts.map(function (p) { return X(p.x) + "," + Y(p.y); }).join(" ") + '"/>';
     if (s.dots) s.pts.forEach(function (p, i) { var last = s.line && i === s.pts.length - 1; g += '<circle class="' + s.cls + (s.soft ? " soft" : "") + (p.hollow ? " hollow" : "") + '" stroke-width="0" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (last ? 5 : p.hollow ? 4.5 : s.line ? 3 : 2.6) + '"><title>' + esc(fmtShort(p.x) + " : " + (opt.tick ? tick(Math.round(p.y * 10) / 10) : fmt(p.y, 1)) + " " + opt.unit + (p.hollow ? ", séance libre" : "")) + "</title></circle>"; });
+    g += "</g>";
   });
-  return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Évolution en ' + opt.unit + '">' + g + "</svg>";
+  return '<div class="gr-w"><svg class="chart" data-gr="' + esc(JSON.stringify(inf)) + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Évolution en ' + opt.unit + '">' + g + "</svg></div>";
 }
 
 /* ---------- Réglages ---------- */
@@ -5608,6 +5655,27 @@ function onAct(ev) {
   }
 }
 app.addEventListener("click", onAct);
+/* Courbes : toucher ou glisser à l'horizontale. Un geste vertical fait défiler la page (touch-action: pan-y) et n'affiche rien. */
+var grDernier = null;
+app.addEventListener("pointerdown", function (ev) {
+  var svg = ev.target.closest("svg[data-gr]"); GR = null; if (!svg || ev.button > 0 || ev.isPrimary === false) return;
+  var d = JSON.parse(svg.dataset.gr), p = grPos(ev, svg), n = grChoix(d, p.x, p.y, grDernier && grDernier.svg === svg && svg.parentNode.classList.contains("on") ? grDernier : null);
+  if (n !== null) GR = { svg: svg, d: d, x: p.x, y: p.y, n: n, id: ev.pointerId, glisse: false };
+});
+document.addEventListener("pointermove", function (ev) {
+  if (!GR || ev.pointerId !== GR.id) return;
+  var p = grPos(ev, GR.svg);
+  if (!GR.glisse && Math.abs(p.x - GR.x) < 6) return;
+  if (!GR.glisse) { GR.glisse = true; GR.n = grChoix(GR.d, GR.x, GR.y, null); }
+  grMontre(GR.svg, GR.d, GR.n, p.x);
+});
+document.addEventListener("pointerup", function (ev) {
+  if (!GR || ev.pointerId !== GR.id) return;
+  if (!GR.glisse) grMontre(GR.svg, GR.d, GR.n, GR.x);
+  grDernier = { svg: GR.svg, x: GR.glisse ? -99 : GR.x, y: GR.y, n: GR.n }; GR = null;
+});
+document.addEventListener("pointercancel", function () { GR = null; });
+document.addEventListener("click", function (ev) { if (!ev.target.closest || !ev.target.closest(".gr-w")) grEfface(null); });
 
 /* Bande des jours : glisser vers la gauche ou la droite change de semaine */
 function stripWeek(d) { S.stripMon = addDays(S.stripMon || mondayOfDate(S.date), 7 * d); S.mon = S.stripMon; S.slide = d > 0 ? "next" : "prev"; render(); }
