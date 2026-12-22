@@ -647,3 +647,6 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .sauv-mini .linkbtn { font-size: 14px; padding: 10px 0; }
 .sauv-x { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--steel); cursor: pointer; }
 .sauv-x svg { width: 13px; height: 13px; }
+.ex-old { display: block; color: var(--steel); font-size: 15px; font-weight: 600; text-decoration-thickness: 1.5px; }
+.ex-new { display: block; }
+.ex-dbl { display: flex; align-items: baseline; line-height: 1.35; }
