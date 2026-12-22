@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.24.2";
+var APP_VERSION = "1.24.3";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1027,29 +1027,29 @@ function bodyMuscu(date, def, w, s, id) {
     var rows = (s.sets && s.sets[e.id]) || {}, has = rowsOk(rows).length > 0, n = Math.max(planned, keysOf(rows).length);
     var rirT = (light ? p.rirN + 1 : p.rirN) + (ad.facile ? 2 : 0), mod = (s.mods || {})[e.id];
     var tag = mod ? (mod.statut === "saute" ? '<span class="state warn">Sauté</span>' : '<span class="state alt">Remplacé</span>') : (e.ss ? '<span class="ss">' + esc(e.ss) + "</span>" : "");
-    var ekey = id + "|" + e.id, rp0 = s.remp && s.remp[e.id], doneEx = mod ? (mod.statut === "saute" || (rp0 && rowsN(rp0.sets) >= planned)) : rowsN(rows) >= planned;
+    var ekey = id + "|" + e.id, rp0 = s.remp && s.remp[e.id], rn = rempNom(mod, rp0), doneEx = mod ? (mod.statut === "saute" || (rp0 && rowsN(rp0.sets) >= planned)) : rowsN(rows) >= planned;
     if (!(S.exOpen && S.exOpen[ekey])) {
       var nOk = mod ? (rp0 ? rowsN(rp0.sets) : 0) : rowsN(rows), sumT;
       if (mod && mod.statut === "saute") sumT = "Sauté" + (mod.motif ? " (" + motifLabel(MOTIFS_EX, mod.motif).toLowerCase() + ")" : "");
-      else if (doneEx) sumT = (mod ? (rp0 && rempCat(rp0) && CAT[rempCat(rp0)] ? CAT[rempCat(rp0)].n : (rp0 && rp0.nom) || "Remplacé") + " : " : "") + rowsTxt(mod ? rp0.sets : rows);
+      else if (doneEx) sumT = (mod && !rn ? "Remplacé : " : "") + rowsTxt(mod ? rp0.sets : rows);
       else {
-        var sg1 = sg && sg.load !== null && sg.load !== undefined ? loadLabel(e, sg.load) : p.load || "";
-        sumT = (mod ? "Remplacé · " : "") + planned + " × " + p.reps + (sg1 ? " · " + sg1 : "") + " · RIR " + (light || ad.facile ? fmt(rirT) : p.rir) + (nOk ? " · " + nOk + " série" + (nOk > 1 ? "s" : "") + " notée" + (nOk > 1 ? "s" : "") + " sur " + planned : "");
+        var sg1 = rn ? "" : sg && sg.load !== null && sg.load !== undefined ? loadLabel(e, sg.load) : p.load || "";
+        sumT = (mod && !rn ? "Remplacé · " : "") + planned + " × " + p.reps + (sg1 ? " · " + sg1 : "") + " · RIR " + (light || ad.facile ? fmt(rirT) : p.rir) + (nOk ? " · " + nOk + " série" + (nOk > 1 ? "s" : "") + " notée" + (nOk > 1 ? "s" : "") + " sur " + planned : "");
       }
       var rirs = doneEx ? valuesOf(mod ? (rp0 && rp0.sets) || {} : rows).map(function (x) { return toNum(x && x.rir); }).filter(function (x) { return x !== null; }) : [];
       var pk = mod && mod.statut !== "saute" && rp0 && rempCat(rp0) ? catK(rempCat(rp0)) : exCat(e);
-      h += '<div class="ex ex-closed"><button type="button" class="ex-sum" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="false"><span class="ex-code">' + esc(e.code || e.id) + "</span>" + pictoSvg(pk) + '<span class="grow"><b>' + esc(e.name) + "</b>" + (e.ss ? '<span class="tiny muted">' + esc(e.ss) + "</span>" : "") + '<span class="small muted">' + esc(sumT + (rirs.length ? " · RIR " + rirs.map(function (x) { return fmt(x); }).join(", ") : "")) + "</span></span>" +
+      h += '<div class="ex ex-closed"><button type="button" class="ex-sum" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="false"><span class="ex-code">' + esc(e.code || e.id) + "</span>" + pictoSvg(pk) + '<span class="grow"><b>' + titreEx(e, rn) + "</b>" + (e.ss ? '<span class="tiny muted">' + esc(e.ss) + "</span>" : "") + '<span class="small muted">' + esc(sumT + (rirs.length ? " · RIR " + rirs.map(function (x) { return fmt(x); }).join(", ") : "")) + "</span></span>" +
         (doneEx ? (mod && mod.statut === "saute" ? '<span class="tick skip" role="img" aria-label="Exercice sauté"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span>' : '<span class="tick" aria-hidden="true">✓</span>') : '<span class="btn small primary ex-go">' + (nOk ? "Continuer" : "Noter") + "</span>") + "</button></div>";
       return;
     }
     var ak = !mod ? exCat(e) : mod.statut !== "saute" && rp0 && rempCat(rp0) ? catK(rempCat(rp0)) : "";
-    h += '<div class="ex"><div class="ex-title"><h3><span class="ex-code">' + esc(e.code || e.id) + "</span>" + esc(e.name) + "</h3>" + tag + '<button type="button" class="linkbtn" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="true">Replier</button></div>';
+    h += '<div class="ex"><div class="ex-title"><h3' + (rn ? ' class="ex-dbl"' : "") + '><span class="ex-code">' + esc(e.code || e.id) + "</span><span>" + titreEx(e, rn) + "</span></h3>" + tag + '<button type="button" class="linkbtn" data-act="exopen" data-k="' + esc(ekey) + '" aria-expanded="true">Replier</button></div>';
     var ca0 = !mod && !ech0(e) && !s.plan && !has ? chargeAdvice(e, p, date) : null, dayLoad = ca0 ? (s.chg && toNum(s.chg[e.id]) !== null ? toNum(s.chg[e.id]) : ca0.load) : sg ? sg.load : null;
     h += '<div class="stats"><div class="stat"><b>' + planned + " × " + esc(p.reps) + '</b><span>séries × reps</span></div>' +
-      (dayLoad !== null && dayLoad !== undefined ? '<div class="stat"><b>' + esc(loadLabel(e, dayLoad)) + '</b><span>charge du jour</span></div>' : p.load ? '<div class="stat"><b>' + esc(p.load) + '</b><span>charge prévue</span></div>' : "") +
+      (rn ? "" : dayLoad !== null && dayLoad !== undefined ? '<div class="stat"><b>' + esc(loadLabel(e, dayLoad)) + '</b><span>charge du jour</span></div>' : p.load ? '<div class="stat"><b>' + esc(p.load) + '</b><span>charge prévue</span></div>' : "") +
       '<div class="stat"><b>' + esc(light || ad.facile ? fmt(rirT) : p.rir) + '</b><span>RIR visé</span></div>' +
       '<div class="stat"><b>' + esc(p.rest || e.rest) + '</b><span>repos</span></div></div>';
-    if (s.lim && p.load && !e.bw && !e.time && !has) h += '<p class="small muted">Charge prévue pas possible aujourd\'hui ? Prends la plus lourde que tu as et fais plus de répétitions, au même RIR.</p>';
+    if (s.lim && !rn && p.load && !e.bw && !e.time && !has) h += '<p class="small muted">Charge prévue pas possible aujourd\'hui ? Prends la plus lourde que tu as et fais plus de répétitions, au même RIR.</p>';
     var ech = e.ech && echelleOf(exCat(e));
     if (!mod && ech) {
       h += '<p class="advice">Au poids du corps, sans lest : vise le haut de la fourchette au RIR visé.</p>';
@@ -1127,6 +1127,9 @@ function varGarde(id, exId, d) {
   varTargets(exCat(e)).forEach(function (x) { x.garde = d; });
   persist(); render();
 }
+/* Exercice remplacé : l'exercice prévu est barré, suivi du nom de celui qui a été fait. Vide si le nom n'est pas encore choisi. */
+function rempNom(mod, rp) { return mod && mod.statut === "remplace" && rp ? (CAT[rempCat(rp)] ? CAT[rempCat(rp)].n : rp.nom || "") : ""; }
+function titreEx(e, rn) { return rn ? '<s class="ex-old">' + esc(e.name) + '</s><span class="ex-new"><span role="img" aria-label="remplacé par">↳</span> ' + esc(rn) + "</span>" : esc(e.name); }
 function modPanel(e, p, s, id, mod, planned, rirT, date) {
   var h = '<div class="panel">';
   h += '<div class="scale"><div class="scale-q"><span>Que s\'est-il passé ?</span></div>' + seg("seances", id, "mods." + e.id + ".statut", [{ v: "remplace", l: "Remplacé par un autre" }, { v: "saute", l: "Sauté" }], mod.statut) + "</div>";
