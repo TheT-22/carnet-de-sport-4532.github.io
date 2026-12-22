@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.25.0";
+var APP_VERSION = "1.26.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -785,6 +785,42 @@ function viewSecours() {
     '<div class="row"><button type="button" class="linkbtn" data-act="secexport">Exporter les données abîmées</button></div><div class="row"><button type="button" class="btn danger" data-act="seczero">Repartir de zéro</button></div></div>';
   return h;
 }
+/* ---------- Sections pliables ---------- */
+var ICON_V = '<svg class="chev" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5 5-5"/></svg>';
+var PLI_VUES = ["jour", "semaine", "progres", "bilans"];
+/* Dans Aujourd'hui, le pliage ne vaut que pour la journée affichée : rien ne reste caché le lendemain */
+function pliCle(sec, t) { return S.view === "jour" ? "jour|" + S.date + "|" + (sec.id || t) : S.view + (S.view === "progres" && D.vue.prog === "endu" ? "2" : "") + "|" + t.replace(/[0-9]+/g, "#"); }
+function pliResume(t) {
+  if (S.view !== "progres") return "";
+  if (t === "Mes objectifs") { var l = objListe(), n = l.filter(function (o) { return objCalc(o).retard; }).length; return l.length ? l.length + " objectif" + (l.length > 1 ? "s" : "") + (n ? ", " + n + " en retard" : "") : "aucun pour l'instant"; }
+  if (t === "Le point") return "tes dernières semaines d'entraînement";
+  if (t === "Poids") { var a = objActuel({ t: "poids" }); return a ? fmt(a, 1) + " kg en moyenne" : ""; }
+  if (/^Séances/.test(t)) { var c = valuesOf(D.seances).filter(function (s) { return hasData(s) && (t === "Séances notées" || cardioInfo(s)); }).length; return c + " séance" + (c > 1 ? "s" : ""); }
+  if (t === "Mensurations") { var d = MESURES.map(function (x) { var p = mensuSeries(x[0]); return p.length ? p[p.length - 1].x : ""; }).sort().pop(); return d ? "dernière mesure le " + fmtShort(d) : "aucune mesure"; }
+  return "";
+}
+function poserPlis() {
+  if (PLI_VUES.indexOf(S.view) < 0 || (!P && !D.sansProgramme)) return;
+  var plis = D.vue.plis || {};
+  Array.prototype.forEach.call(app.querySelectorAll(".sheet"), function (sec) {
+    var h2 = sec.querySelector("h2"), tete = sec.firstElementChild;
+    if (!h2 || !(tete === h2 || tete.contains(h2))) return;
+    var t = h2.textContent.trim(), cle = pliCle(sec, t), pli = !!plis[cle], b = document.createElement("button"), res = pliResume(t);
+    if (tete === h2) { tete = document.createElement("div"); sec.insertBefore(tete, h2); tete.appendChild(h2); }
+    tete.classList.add("pli-tete"); sec.classList.add("pliable"); sec.classList.toggle("plie", pli);
+    b.type = "button"; b.className = "pli-btn"; b.dataset.act = "pli"; b.dataset.cle = cle; b.setAttribute("aria-expanded", String(!pli)); b.setAttribute("aria-label", t); b.innerHTML = ICON_V;
+    tete.appendChild(b);
+    if (res) { var x = document.createElement("span"); x.className = "pli-res small muted"; x.textContent = res; (h2.parentNode === tete ? h2 : h2.parentNode).insertAdjacentElement("afterend", x); }
+  });
+}
+function plier(b) {
+  var sec = b.closest(".sheet"), pli = !sec.classList.contains("plie"), plis = D.vue.plis || (D.vue.plis = {});
+  keysOf(plis).forEach(function (k) { if (k.indexOf("jour|") === 0 && k.indexOf("jour|" + S.date + "|") !== 0) delete plis[k]; });
+  if (pli) plis[b.dataset.cle] = 1; else delete plis[b.dataset.cle];
+  sec.classList.toggle("plie", pli); b.setAttribute("aria-expanded", String(!pli)); persist();
+}
+/* La séance libre se rouvre quand on y ajoute un exercice */
+function deplierLibre() { var plis = D.vue.plis; if (plis) keysOf(plis).forEach(function (k) { if (/^jour\|.*\|libre$/.test(k)) delete plis[k]; }); }
 function render() {
   var y = window.scrollY; PLAN_CACHE = {};
   applyTheme();
@@ -812,6 +848,7 @@ function render() {
   app.innerHTML = h;
   Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (el) { el.style.width = Math.min(100, Number(el.dataset.w)) + "%"; });
   Array.prototype.forEach.call(app.querySelectorAll("[data-l]"), function (el) { el.style.left = Math.min(100, Number(el.dataset.l)) + "%"; });
+  poserPlis();
   window.scrollTo(0, y);
   syncMenu();
   if (S.view === "atlas") atlasMount();
@@ -1380,7 +1417,7 @@ function libreDialog(date, preT) {
       if (st.remplace && (!cur || cur.remplace !== st.remplace)) { s.zr = 1; delete s.compte; }
       if (st.remplace) s.remplace = st.remplace; else delete s.remplace;
       if (!s.liste) s.liste = [];
-      persist(); render();
+      deplierLibre(); persist(); render();
       if (!cur) { var el = document.getElementById("libre"); if (el) el.scrollIntoView({ block: "start" }); if (S.libreK) { var lk = S.libreK; S.libreK = null; libreAddItem(seanceId(date, LIBRE), lk); } else libreMenu(seanceId(date, LIBRE)); }
     } else if (a === "del") {
       close();
@@ -1502,7 +1539,7 @@ function libreAddItem(id, k, nom) {
   doc.nU = (doc.nU || 0) + 1;
   var u = "lx" + doc.nU, it = { u: u, k: k };
   if (k === "autre" && nom) it.nom = nom;
-  doc.liste.push(it); persist(); render();
+  doc.liste.push(it); deplierLibre(); persist(); render();
   var el = document.getElementById("ex-" + u);
   if (el) { el.scrollIntoView({ block: "center" }); var f = el.querySelector("input"); if (f && k === "autre" && !nom) f.focus(); }
 }
@@ -2230,6 +2267,110 @@ function weekBilanPrompt(date) {
 function countDone(from, to) { return valuesOf(D.seances).filter(function (s) { return s.date >= from && s.date <= to && s.type !== "REPOS" && realData(s); }).length; }
 
 /* ---------- Progrès ---------- */
+/* ---------- Objectifs ---------- */
+var OBJ_T = [["poids", "Poids"], ["force", "Force"], ["course", "Course"]], RE_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+/* Objectifs lisibles, avec leur place dans D.objectifs (i) */
+function objListe() {
+  return (Array.isArray(D.objectifs) ? D.objectifs : []).map(function (o, i) { return o && typeof o === "object" ? Object.assign({}, o, { i: i }) : null; }).filter(function (o) {
+    return o && (o.t === "poids" || (o.t === "force" && CAT[o.k]) || (o.t === "course" && DISTL[o.dist])) && isFinite(o.dep) && isFinite(o.cible) && o.dep > 0 && o.cible > 0 && o.dep !== o.cible && RE_JOUR.test(o.debut) && RE_JOUR.test(o.fin);
+  });
+}
+function objNom(o) { return o.t === "poids" ? "Poids" : o.t === "force" ? CAT[catK(o.k)].n : "Course, " + DISTL[o.dist]; }
+function objSous(o) { return o.t === "poids" ? "moyenne de la semaine" : o.t === "force" ? "1RM estimé" + (CAT[catK(o.k)].bw ? ", poids de corps compris" : "") : "dernier temps"; }
+function objVal(o, v) { return o.t === "course" ? fmtRace(v) : fmt(v, 1) + " kg"; }
+/* Poids : moyenne de la dernière semaine pesée (4 semaines au plus). Force : meilleur 1RM estimé des 5 dernières semaines. Course : dernier temps, chrono noté ou saisi à la main. */
+function objActuel(o) {
+  var t = todayStr();
+  if (o.t === "poids") { for (var m = mondayOfDate(t), i = 0; i < 4; i++, m = addDays(m, -7)) { var a = weekAvg(m); if (a) return a; } return null; }
+  if (o.t === "force") { var c = curveIndex()["cat:" + catK(o.k)]; if (!c) return null; var l = c.pts.filter(function (p) { return p.x >= addDays(t, -35); }); return l.length ? Math.max.apply(null, l.map(function (p) { return p.y; })) : c.pts[c.pts.length - 1].y; }
+  var b = o.man && o.man.s > 0 && RE_JOUR.test(o.man.d) ? { d: o.man.d, s: o.man.s } : null;
+  valuesOf(D.seances).forEach(function (x) { var s = x.chrono && parseRaceTime(x.chrono.temps); if (s && Math.floor(toNum(chronoSpec(x).dist) || 5) === Number(o.dist) && (!b || x.date > b.d)) b = { d: x.date, s: s }; });
+  return b ? b.s : null;
+}
+function objCalc(o) {
+  var act = objActuel(o), a = act === null ? o.dep : act, tot = o.cible - o.dep, p = Math.max(0, Math.min(1, (a - o.dep) / tot)), t = todayStr(), jt = Math.max(1, diffDays(o.fin, o.debut)), jr = diffDays(o.fin, t);
+  var rep = Math.max(0, Math.min(1, 1 - jr / jt)), fait = tot > 0 ? a >= o.cible - 0.001 : a <= o.cible + 0.001;
+  var etat = fait ? "atteint" : jr < 0 ? "date passée" : p + 0.02 >= rep ? "dans le rythme" : p + 0.15 >= rep ? "un peu en retard" : "en retard";
+  return { a: a, p: p, rep: rep, jr: jr, reste: Math.abs(o.cible - a), fait: fait, etat: etat, retard: /retard|passée/.test(etat) };
+}
+function objectifsSheet() {
+  var l = objListe(), h = '<section class="sheet"><div class="sheet-head"><h2>Mes objectifs</h2>' + (l.length ? '<button type="button" class="linkbtn" data-act="objadd">Ajouter</button>' : "") + "</div>";
+  if (!l.length) return h + '<p class="small muted">Un poids, une charge ou un temps de course, avec une date. Le carnet suit ta progression avec ce que tu notes déjà.</p><div class="row"><button type="button" class="btn primary" data-act="objadd">Fixer un objectif</button></div></section>';
+  return h + l.map(function (o) {
+    var c = objCalc(o), course = o.t === "course", reste = course ? fmtRace(c.reste) : fmt(c.reste, c.reste < 0.1 ? 2 : 1) + " kg", fin = esc(fmtShort(o.fin)).replace(/\.$/, ""), sem = Math.round(c.jr / 7), parS = c.reste / Math.max(1, sem), nom = objNom(o);
+    var txt = c.fait ? "Objectif atteint." : c.jr < 0 ? "La date du " + esc(fmtShort(o.fin)) + " est passée. Il reste <b>" + reste + "</b>." : "Reste <b>" + reste + "</b>" + (c.jr === 0 ? ", c'est aujourd'hui." : c.jr < 14 ? " en " + c.jr + " jour" + (c.jr > 1 ? "s" : "") + ", d'ici le " + fin + "." : " en " + sem + " semaines, d'ici le " + (course ? fin + "." : esc(fmtShort(o.fin)) + ", soit " + fmt(parS, parS < 0.1 ? 2 : 1) + " kg par semaine."));
+    return '<div class="obj"><div class="row spread"><b>' + esc(nom) + '</b><span class="state ' + (c.retard ? "warn" : "done") + '">' + c.etat + '</span></div><div class="obj-n"><b>' + objVal(o, c.a) + '</b><span class="small muted">' + objSous(o) + '</span></div><div class="track"><span class="done" data-w="' + Math.max(2, c.p * 100).toFixed(1) + '"></span>' + (c.fait || c.jr < 0 ? "" : '<span class="ref" data-l="' + (c.rep * 100).toFixed(1) + '"></span>') + '</div><div class="row spread small muted"><span>' + objVal(o, o.dep) + "</span><span>" + objVal(o, o.cible) + '</span></div><div class="obj-f"><p class="small">' + txt + '</p><button type="button" class="linkbtn" data-act="objedit" data-i="' + o.i + '" aria-label="Modifier l\'objectif ' + esc(nom) + '">Modifier</button></div></div>';
+  }).join("") + '<p class="keyrow"><span><i class="k-ref"></i>où en être aujourd\'hui pour arriver à la date</span></p></section>';
+}
+/* Fenêtre d'un objectif : i = place dans D.objectifs, null pour un nouveau */
+function objForm(i) {
+  var old = i === null ? null : objListe().filter(function (o) { return o.i === i; })[0]; if (i !== null && !old) return;
+  var idx = curveIndex(), ks = keysOf(idx).filter(function (k) { return k.indexOf("cat:") === 0; }).sort(function (a, b) { return idx[a].order - idx[b].order; }).map(function (k) { return k.slice(4); });
+  var t0 = todayStr(), nb = function (v) { return String(Math.round(v * 10) / 10).replace(".", ","); }, tps = function (s) { return s >= 3600 ? Math.floor(s / 3600) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60) : Math.floor(s / 60) + ":" + pad(s % 60); };
+  var fav = selectedCurves().filter(function (k) { return k.indexOf("cat:") === 0 && ks.indexOf(k.slice(4)) >= 0; })[0];
+  var st = old ? { t: old.t, k: catK(old.k), dist: old.dist, c: old.t === "course" ? tps(old.cible) : nb(old.cible), f: old.fin, d: "" } : { t: "poids", k: fav ? fav.slice(4) : ks[0], dist: "10", c: "", f: addDays(t0, 84), d: "" }, err = "";
+  function act() { return st.t === "force" && !st.k ? null : objActuel({ t: st.t, k: st.k, dist: st.dist, man: old && old.man }); }
+  function draw() {
+    var a = act(), course = st.t === "course", vide = st.t === "force" && !st.k;
+    var h = '<h2 id="dlg-t">' + (old ? "Modifier l'objectif" : "Nouvel objectif") + "</h2>";
+    if (old) h += '<p><b>' + esc(objNom(old)) + '</b><br><span class="small muted">Départ : ' + objVal(old, old.dep) + " le " + esc(fmtShort(old.debut)) + "</span></p>";
+    else h += '<div class="seg" role="group" aria-label="Type d\'objectif">' + OBJ_T.map(function (x) { return '<button type="button" data-sh="t" data-v="' + x[0] + '" aria-pressed="' + (st.t === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    if (vide) return h + '<p class="small muted">Note d\'abord une séance de musculation : tu choisiras ensuite l\'exercice à suivre.</p><div class="row"><button type="button" class="btn" data-sh="x">Fermer</button></div>';
+    if (!old && st.t === "force") h += '<label class="field"><span>Exercice</span><select data-o="k">' + ks.map(function (k) { return '<option value="' + esc(k) + '"' + (k === st.k ? " selected" : "") + ">" + esc(CAT[k].n) + "</option>"; }).join("") + "</select></label>";
+    if (!old && course) h += '<label class="field"><span>Distance</span><select data-o="dist">' + ["5", "10", "21"].map(function (k) { return '<option value="' + k + '"' + (k === st.dist ? " selected" : "") + ">" + DISTL[k] + "</option>"; }).join("") + "</select></label>";
+    if (!old && a) h += '<p class="small">Aujourd\'hui : <b>' + objVal(st, a) + "</b> (" + objSous(st) + "). Ce sera ton point de départ.</p>";
+    else if (!old || course) h += '<label class="field"><span>' + (course ? (old ? "Nouveau temps réalisé (facultatif)" : "Ton temps actuel") : "Ton poids actuel (kg)") + '</span><input type="text" data-o="d" inputmode="' + (course ? "text" : "decimal") + '" autocomplete="off" placeholder="' + (course ? "ex. 47:00" : "ex. 76,5") + '" value="' + esc(st.d) + '"></label>';
+    h += '<div class="obj-duo"><label class="field"><span>' + (course ? "Temps visé" : st.t === "force" ? "1RM visé (kg)" : "Poids visé (kg)") + '</span><input type="text" data-o="c" inputmode="' + (course ? "text" : "decimal") + '" autocomplete="off" placeholder="' + (course ? "ex. 45:00" : "") + '" value="' + esc(st.c) + '"></label><label class="field"><span>Pour le</span><input type="date" data-o="f" min="' + addDays(t0, 1) + '" value="' + esc(st.f) + '"></label></div>';
+    if (st.t === "force") h += '<p class="tiny muted">1RM : la charge que tu soulèverais une seule fois, estimée d\'après tes séries.' + (CAT[catK(st.k)].bw ? " Ton poids de corps est compris." : "") + "</p>";
+    return h + (err ? '<p class="note warn" role="alert">' + esc(err) + "</p>" : "") + '<div class="row"><button type="button" class="btn primary" data-sh="ok">Enregistrer</button><button type="button" class="btn" data-sh="x">Annuler</button>' + (old ? '<button type="button" class="btn danger" data-sh="del">Supprimer</button>' : "") + "</div>";
+  }
+  function redraw() { document.querySelector("#dialog .dialog").innerHTML = draw(); }
+  function lire() { Array.prototype.forEach.call(document.querySelectorAll("#dialog [data-o]"), function (el) { st[el.dataset.o] = el.value; }); }
+  function refus(m) { err = m; redraw(); var e = document.querySelector("#dialog [role=alert]"); if (e) e.scrollIntoView({ block: "nearest" }); }
+  openSheet(draw(), function (b, close) {
+    var a = b.dataset.sh;
+    if (a === "x") return close();
+    if (a === "t") { lire(); st.t = b.dataset.v; st.c = st.d = err = ""; redraw(); var on = document.querySelector('#dialog [data-sh="t"][aria-pressed="true"]'); if (on) on.focus(); return; }
+    if (a === "del") { close(); dialog("Supprimer cet objectif ?", '<p class="small">Tes séances et tes pesées ne changent pas.</p>', [{ label: "Supprimer", cls: "danger", run: function () { D.objectifs.splice(i, 1); persist(); render(); toast("Objectif supprimé."); } }, { label: "Annuler", cls: "primary" }]); return; }
+    lire(); err = "";
+    var course = st.t === "course", num = course ? parseRaceTime : toNum, c = num(st.c), d = st.d.trim() ? num(st.d) : null, dep = old ? old.dep : act() || d;
+    if (st.d.trim() && !(d > 0)) return refus(course ? "Écris ton temps sous la forme 47:00." : "Écris ton poids en kilos, par exemple 76,5.");
+    if (!dep) return refus(course ? "Indique ton temps actuel." : "Indique ton poids actuel.");
+    if (!(c > 0)) return refus(course ? "Écris le temps visé sous la forme 45:00." : "Indique une cible en kilos.");
+    if (!course) { dep = Math.round(dep * 10) / 10; c = Math.round(c * 10) / 10; }
+    if (st.t === "poids" && (c < 30 || c > 250)) return refus("Vérifie le poids visé.");
+    if (st.t === "poids" && c === dep) return refus("La cible est la même que ton point de départ.");
+    if (st.t === "force" && c <= dep) return refus("La cible doit dépasser ton point de départ, " + fmt(dep, 1) + " kg.");
+    if (course && c >= dep) return refus("Le temps visé doit être plus court que ton point de départ, " + fmtRace(dep) + ".");
+    if (!RE_JOUR.test(st.f) || (st.f <= t0 && !(old && st.f === old.fin))) return refus("Choisis une date à venir.");
+    var o = old ? D.objectifs[i] : { t: st.t, dep: dep, debut: t0 };
+    if (!old && st.t === "force") o.k = st.k; if (!old && course) o.dist = st.dist;
+    if (course && old && d) o.man = { d: t0, s: d };
+    o.cible = c; o.fin = st.f;
+    if (!old) { if (!Array.isArray(D.objectifs)) D.objectifs = []; D.objectifs.push(o); }
+    close(); persist(); render(); toast("Objectif enregistré.");
+  });
+  document.querySelector("#dialog .dialog").addEventListener("change", function (ev) { if (ev.target.dataset.o === "k" || ev.target.dataset.o === "dist") { lire(); err = ""; redraw(); } });
+}
+/* ---------- Le point ---------- */
+function decharge(date) { return !!(P && P.deload && inBlock(date) && P.deload.indexOf(weekOf(date)) >= 0); }
+/* Quatre dernières semaines terminées, décharges exclues */
+function pointSheet() {
+  var t = todayStr(), sem = [], m = mondayOfDate(t); if (addDays(m, 6) > t) m = addDays(m, -7);
+  for (var i = 0; i < 8 && sem.length < 4; i++, m = addDays(m, -7)) if (P && inBlock(m) && !decharge(m)) sem.unshift(m);
+  if (sem.length < 2) return "";
+  var de = sem[0], a = addDays(sem[sem.length - 1], 6), D1 = emptyVol(), P1 = emptyVol(), nf = 0, np = 0;
+  sem.forEach(function (x) { var y = addDays(x, 6), d = doneVol(x, y), p = plannedVol(x, y); MUSCLES.forEach(function (k) { D1.m[k[0]] += d.m[k[0]]; P1.m[k[0]] += p.m[k[0]]; });
+    var pl = {}; keysOf(P.versions[versionKeys()[0]].jours).forEach(function (j) { (P.versions[versionKeys()[0]].jours[j] || []).forEach(function (q) { q = q.replace("?", ""); if (P.sessions[q] && P.sessions[q].kind === "muscu") pl[q] = 1; }); }); np += keysOf(pl).length;
+    keysOf(pl).forEach(function (q) { if (valuesOf(D.seances).some(function (z) { return z.type === q && z.date >= x && z.date <= y && hasData(z) && !(z.smod && z.smod.statut === "saute") && (z.sets || z.remp); })) nf++; }); });
+  var idx = curveIndex(), fo = selectedCurves().map(function (k) { var c = idx[k]; if (!c) return null; var l = c.pts.filter(function (p) { return p.x >= de && p.x <= a; }); if (l.length < 2) return null; return { n: c.name, e: (l[l.length - 1].y / l[0].y - 1) * 100 }; }).filter(Boolean);
+  var low = MUSCLES.filter(function (k) { return P1.m[k[0]] >= 4 * sem.length && D1.m[k[0]] < 0.8 * P1.m[k[0]]; }).sort(function (x, y) { return D1.m[x[0]] / P1.m[x[0]] - D1.m[y[0]] / P1.m[y[0]]; }).slice(0, 3);
+  var sl = [], w0 = weekAvg(sem[0]), w1 = weekAvg(sem[sem.length - 1]); sem.forEach(function (x) { var q = sleepWeek(x); if (q.n) sl.push(q.avg); });
+  var h = '<section class="sheet"><div class="titled"><h2>Le point</h2><p class="small muted">Tes ' + sem.length + " dernières semaines d'entraînement, du " + esc(fmtShort(de)) + " au " + esc(fmtShort(a)) + ', hors décharge.</p></div><div class="kpis two"><div class="kpi"><b>' + nf + " / " + np + '</b><span>séances de musculation</span></div><div class="kpi"><b>' + (w0 && w1 ? (Math.abs(w1 - w0) < 0.05 ? "stable" : signed(w1 - w0, 1) + " kg") : "–") + '</b><span>poids moyen</span></div>' + (sl.length ? '<div class="kpi"><b>' + fmtHours(sl.reduce(function (x, y) { return x + y; }, 0) / sl.length) + "</b><span>sommeil moyen</span></div>" : "") + "</div>";
+  if (fo.length) h += '<div class="section"><h3>Force</h3><dl class="kv">' + fo.map(function (f) { return "<dt>" + esc(f.n) + "</dt><dd>" + (Math.abs(f.e) < 2.5 ? "stable" : f.e > 0 ? "en hausse" : "en baisse") + " (" + signed(f.e, 0) + " %)</dd>"; }).join("") + "</dl></div>";
+  if (low.length) h += '<div class="section"><h3>Ce qui manque le plus</h3><div class="vol">' + low.map(function (k) { return volBar(k[1], D1.m[k[0]], P1.m[k[0]], Math.max.apply(null, low.map(function (q) { return P1.m[q[0]]; })), 0, false); }).join("") + '</div><div class="keyrow"><span><i class="k-done"></i>séries faites</span><span><i class="k-plan"></i>prévues</span></div></div>';
+  return h + "</section>";
+}
 function viewProgres() {
   var endu = D.vue && D.vue.prog === "endu";
   var h = '<h1>Progrès</h1><div class="seg" role="group" aria-label="Type de progrès"><button type="button" data-act="progvue" data-v="force" aria-pressed="' + !endu + '">Force et poids</button><button type="button" data-act="progvue" data-v="endu" aria-pressed="' + endu + '">Endurance</button></div>';
@@ -2240,6 +2381,7 @@ function viewProgres() {
   var weights = valuesOf(D.pesees).filter(function (p) { return toNum(p.kg); }).map(function (p) { return { x: p.date, y: toNum(p.kg) }; }).sort(function (a, b) { return a.x < b.x ? -1 : 1; });
   var avgs = [];
   if (weights.length) for (var m = mondayOfDate(weights[0].x); m <= weights[weights.length - 1].x; m = addDays(m, 7)) { var a = weekAvg(m); if (a) avgs.push({ x: addDays(m, 3), y: a }); }
+  h += objectifsSheet() + pointSheet();
   h += '<section class="sheet"><h2>Poids</h2>' + (weights.length ? chart([{ pts: weights, cls: "s-steel", dots: true, line: false, soft: true }, { pts: avgs, cls: "s-plate", dots: true, line: true }], { unit: "kg", ref: P && P.poidsMax ? [{ y: P.poidsMax, label: fmt(P.poidsMax) + " kg, plafond" }] : [] }) +
     '<div class="legend"><span><i class="k-steel"></i>pesées</span><span><i class="k-plate"></i>moyenne de la semaine</span></div>' : '<p class="small muted">Pas encore de pesée. Note ton poids chaque matin dans Aujourd\'hui.</p>') + "</section>";
   h += forceSheet();
@@ -5381,6 +5523,9 @@ function onAct(ev) {
     case "fmtmode": doc = docFor("seances", b.dataset.id); setPath(doc, "fmt.mode", b.dataset.v); persist(); render(); break;
     case "addrep": doc = docFor("seances", b.dataset.id); setPath(doc, "nRep." + b.dataset.i, Number(b.dataset.n)); persist(); render(); break;
     case "addser": doc = docFor("seances", b.dataset.id); doc.nSer = Number(b.dataset.n); persist(); render(); break;
+    case "pli": plier(b); break;
+    case "objadd": objForm(null); break;
+    case "objedit": objForm(Number(b.dataset.i)); break;
     case "progvue": D.vue.prog = b.dataset.v; persist(); render(); break;
     case "fracsel": D.vue.frac = b.dataset.k; persist(); render(); break;
     case "sporttog":

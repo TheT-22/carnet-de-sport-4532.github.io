@@ -650,3 +650,28 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .ex-old { display: block; color: var(--steel); font-size: 15px; font-weight: 600; text-decoration-thickness: 1.5px; }
 .ex-new { display: block; }
 .ex-dbl { display: flex; align-items: baseline; line-height: 1.35; }
+.obj { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.obj-n { display: flex; align-items: baseline; gap: 8px; }
+.obj-n b { white-space: nowrap; font-size: 24px; font-weight: 700; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.obj p { margin: 0; }
+.obj-f { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.obj-f .linkbtn { flex: none; font-size: 14px; padding: 10px 0; margin: -10px 0; }
+.obj .track { height: 12px; }
+.pli-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; row-gap: 2px; position: relative; }
+.pli-tete > * { grid-column: 1; }
+.pli-tete > h2, .pli-tete > .titled { grid-row: 1; }
+.pli-tete > .state, .pli-tete > .linkbtn { grid-column: 2; grid-row: 1; }
+.pli-tete > .state, .pli-tete > .linkbtn { position: relative; z-index: 1; }
+.pli-btn { grid-column: 3 !important; grid-row: 1; width: 32px; height: 32px; margin: -5px -6px -5px 0; display: grid; place-items: center; border: 0; background: none; color: var(--steel); cursor: pointer; }
+.pli-btn::after { content: ""; position: absolute; inset: -12px; }
+.pli-btn .chev { transition: transform .15s; transform: rotate(180deg); }
+.plie .pli-btn .chev { transform: none; }
+.pli-res { display: none; }
+.plie .pli-res { display: block; }
+.sheet.plie { gap: 0; }
+.sheet.plie > :not(:first-child), .plie .pli-tete p:not(.pli-res), .plie .pli-tete.titled > :not(h2):not(.pli-btn):not(.pli-res), .plie .pli-tete > .titled > :not(h2):not(.pli-res), .plie .pli-tete > .linkbtn { display: none; }
+@media (prefers-reduced-motion: reduce) { .pli-btn .chev { transition: none; } }
+.obj-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.obj-duo .field { min-width: 0; }
+.obj-duo input { width: 100%; min-width: 0; }
+.obj-duo input[type="date"] { -webkit-appearance: none; appearance: none; padding-left: 10px; padding-right: 8px; }
