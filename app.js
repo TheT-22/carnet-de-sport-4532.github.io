@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.26.0";
+var APP_VERSION = "1.27.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -767,10 +767,12 @@ function atlasProgres(k) {
   k = catK(k); var name = CAT[k] ? CAT[k].n : k;
   if (D.vue && D.vue.prog === "endu") { D.vue.prog = "force"; persist(); }
   S.view = "progres"; render(); window.scrollTo(0, 0);
-  var chip = document.querySelector('[data-act="courbe"][data-k="cat:' + k + '"]');
-  if (!chip) { toast("Pas encore de séance notée sur « " + name + " »."); return; }
-  chip.scrollIntoView({ block: "center" }); chip.focus();
-  if (chip.getAttribute("aria-pressed") !== "true") toast("Touche « " + name + " » pour afficher sa courbe.");
+  var cle = "cat:" + k;
+  if (!curveIndex()[cle]) { toast("Pas encore de séance notée sur « " + name + " »."); return; }
+  var bt = Array.prototype.filter.call(app.querySelectorAll(".cb-r"), function (x) { return x.dataset.k === cle || (!x.dataset.k && selectedCurves().indexOf(cle) < 0); })[0], sec = bt && bt.closest(".sheet");
+  if (sec && sec.classList.contains("plie")) plier(sec.querySelector(".pli-btn"));
+  if (bt) { bt.scrollIntoView({ block: "center" }); bt.focus({ preventScroll: true }); }
+  if (selectedCurves().indexOf(cle) < 0) courbeMenu(cle);
 }
 
 /* ================= Rendu ================= */
@@ -2599,38 +2601,52 @@ function selectedCurves() {
   return out.slice(0, 4);
 }
 function signed(v, d) { return (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), d); }
-function curveChoice(idx, sel) {
-  var avail = keysOf(idx).sort(function (a, b) { return idx[a].order - idx[b].order || (idx[a].name < idx[b].name ? -1 : 1); });
-  sel.forEach(function (k) { if (avail.indexOf(k) < 0) avail.push(k); });
-  return '<div class="seg chips" role="group">' + avail.map(function (k) { return '<button type="button" data-act="courbe" data-k="' + esc(k) + '" aria-pressed="' + (sel.indexOf(k) >= 0) + '">' + esc(curveName(k, idx)) + "</button>"; }).join("") + "</div>";
+var CB_CLS = ["k-plate", "k-ink", "k-steel", "k-c4"];
+/* Exercices affichés : une ligne par courbe (couleur, 1RM, évolution depuis la première séance) ; toute ligne ouvre le menu */
+function courbeLignes(idx, sel) {
+  return '<div class="cb-l">' + sel.map(function (k, i) {
+    var p = idx[k] ? idx[k].pts : [], last = p.length ? p[p.length - 1].y : null;
+    return '<button type="button" class="cb-r" data-act="cbmenu" data-k="' + esc(k) + '"><i class="' + CB_CLS[i] + '"></i><span class="grow">' + esc(curveName(k, idx)) + '</span><span class="cb-v">' + (p.length ? "<b>" + fmt(last) + ' kg</b><span class="small muted">' + signed((last / p[0].y - 1) * 100, 1) + " %</span>" : '<span class="small muted">pas encore noté</span>') + "</span></button>";
+  }).join("") + '<button type="button" class="cb-r cb-plus" data-act="cbmenu">' + (!sel.length ? "Choisir des exercices" : sel.length < 4 ? "Ajouter ou changer un exercice" : "Changer les exercices") + "</button></div>";
 }
-function courbesReglage() {
-  var idx = curveIndex(), sel = selectedCurves().filter(function (k) { return curveName(k, idx); });
-  if (!keysOf(idx).length) return "";
-  return '<section class="sheet"><h2>Courbes de force</h2><p class="small muted">Exercices affichés sur le graphique de force, dans Progrès : 4 au plus.</p>' + curveChoice(idx, sel) + "</section>";
+/* Menu à cocher : seulement les exercices déjà notés, 4 au plus. vise = exercice à montrer en premier */
+function courbeMenu(vise) {
+  var idx = curveIndex(), sel = selectedCurves().filter(function (k) { return curveName(k, idx); }), avail = keysOf(idx).sort(function (a, b) { return idx[a].order - idx[b].order || (idx[a].name < idx[b].name ? -1 : 1); });
+  sel.forEach(function (k) { if (avail.indexOf(k) < 0) avail.push(k); });
+  function row(k) { var on = sel.indexOf(k) >= 0, c = k.indexOf("cat:") === 0 ? k.slice(4) : null; return '<button type="button" role="checkbox" aria-checked="' + on + '" class="pk" data-sh="k" data-k="' + esc(k) + '"' + (!on && sel.length >= 4 ? " disabled" : "") + ">" + (c && CAT[c] ? pictoSvg(c) : "<span></span>") + '<span class="nm">' + esc(curveName(k, idx)) + '</span><span class="cb-box" aria-hidden="true"></span></button>'; }
+  function draw() {
+    var h = '<div class="exm-hd"><h2 id="dlg-t">Exercices affichés</h2><span class="small muted" role="status">' + sel.length + " sur 4</span></div>" + (sel.length >= 4 ? '<p class="small muted">4 au plus : décoche un exercice pour en choisir un autre.</p>' : "") + '<div class="cb-list">', vus = {};
+    FAMILLES.forEach(function (f) { var l = []; f[1].forEach(function (g) { g[1].forEach(function (c) { var k = "cat:" + c; if (avail.indexOf(k) >= 0 && !vus[k]) { vus[k] = 1; l.push(k); } }); }); if (l.length) h += '<h3 class="exm-sec">' + esc(f[0]) + "</h3>" + l.map(row).join(""); });
+    var rest = avail.filter(function (k) { return !vus[k]; }); if (rest.length) h += '<h3 class="exm-sec">Autres</h3>' + rest.map(row).join("");
+    return h + '</div><div class="row cb-ok"><button type="button" class="btn primary" data-sh="ok">Afficher</button><button type="button" class="btn" data-sh="x">Annuler</button></div>';
+  }
+  function trouve(back, k) { return Array.prototype.filter.call(back.querySelectorAll('[data-sh="k"]'), function (b) { return b.dataset.k === k; })[0]; }
+  openSheet(draw(), function (b, close, back) {
+    if (b.dataset.sh === "x") return close();
+    if (b.dataset.sh === "ok") { close(); D.vue.courbes = sel; persist(); render(); return; }
+    var k = b.dataset.k, i = sel.indexOf(k), y = back.querySelector(".cb-list").scrollTop; if (i >= 0) sel.splice(i, 1); else sel.push(k);
+    back.querySelector(".dialog").innerHTML = draw(); back.querySelector(".cb-list").scrollTop = y;
+    var t = trouve(back, k); if (t) t.focus({ preventScroll: true });
+  }, true);
+  var v = vise && trouve(document.getElementById("dialog"), vise); if (v) { v.scrollIntoView({ block: "center" }); v.focus({ preventScroll: true }); }
 }
 function forceSheet() {
   var idx = curveIndex(), sel = selectedCurves().filter(function (k) { return curveName(k, idx); }), mode = D.vue && D.vue.mode === "kg" ? "kg" : "pct";
   var h = '<section class="sheet"><h2>Force estimée (1RM)</h2>';
   if (!keysOf(idx).length) return h + '<p class="small muted">La courbe apparaît après ta première séance notée.</p></section>';
-  h += '<div class="scale"><div class="scale-q"><span>Courbes affichées, 4 au plus</span></div>' + curveChoice(idx, sel) + "</div>";
   h += '<div class="scale"><div class="scale-q"><span>Afficher</span></div><div class="seg" role="group"><button type="button" data-act="courbemode" data-v="pct" aria-pressed="' + (mode === "pct") + '">Évolution en %</button><button type="button" data-act="courbemode" data-v="kg" aria-pressed="' + (mode === "kg") + '">En kg</button></div></div>';
-  var classes = ["s-plate", "s-ink", "s-steel", "s-c4"], keys = ["k-plate", "k-ink", "k-steel", "k-c4"];
+  var classes = ["s-plate", "s-ink", "s-steel", "s-c4"];
   var series = sel.map(function (k, i) {
     var raw = idx[k] ? idx[k].pts : [], base = raw.length ? raw[0].y : 1;
-    return { name: curveName(k, idx), cls: classes[i], key: keys[i], raw: raw, pts: mode === "pct" ? raw.map(function (p) { return { x: p.x, y: (p.y / base - 1) * 100, hollow: p.hollow }; }) : raw };
+    return { name: curveName(k, idx), cls: classes[i], raw: raw, pts: mode === "pct" ? raw.map(function (p) { return { x: p.x, y: (p.y / base - 1) * 100, hollow: p.hollow }; }) : raw };
   });
-  if (!sel.length) h += '<p class="small muted">Choisis au moins une courbe ci-dessus.</p>';
+  if (!sel.length) h += '<p class="small muted">Aucun exercice affiché pour l\'instant.</p>';
   else if (!series.some(function (s) { return s.pts.length; })) h += '<p class="small muted">Pas encore de séance notée sur ces exercices.</p>';
   else {
     h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true }; }), mode === "pct" ? { unit: "%", ref: [{ y: 0, label: "départ" }], tick: function (v) { return signed(v, 0) + "\u00a0%"; } } : { unit: "kg" });
-    h += '<div class="legend">' + series.map(function (s) {
-      if (!s.raw.length) return '<span><i class="' + s.key + '"></i>' + esc(s.name) + " : pas encore noté</span>";
-      var last = s.raw[s.raw.length - 1].y;
-      return '<span><i class="' + s.key + '"></i>' + esc(s.name) + " : " + (mode === "pct" ? signed(s.pts[s.pts.length - 1].y, 1) + " % (" + fmt(last) + " kg)" : fmt(last) + " kg") + "</span>";
-    }).join("") + "</div>";
     if (series.some(function (s) { return s.pts.some(function (p) { return p.hollow; }); })) h += '<div class="legend"><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>à la salle</span><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>séance libre</span></div>';
   }
+  h += courbeLignes(idx, sel);
   return h + '<p class="tiny muted">Calcul : charge × (1 + (reps + RIR) ÷ 30), meilleure série de chaque séance. Pour les tractions et les dips, le poids de corps est compris (les deux tiers pour les pompes). En %, chaque courbe part de ta première séance sur l\'exercice. Les exercices au temps et les «\u00a0autres exercices\u00a0» ne sont pas suivis ici.</p></section>';
 }
 function niceStep(raw) { var p = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
@@ -2703,7 +2719,6 @@ function rubBody(k) {
     case "profil": return '<h3 class="rub-h">Profil cardio</h3>' + noH2(profilSheet()) + '<h3 class="rub-h">Disciplines</h3>' + noH2(sportsSheet()) + '<h3 class="rub-h">Alertes de surmenage</h3>' + noH2(alertesSheet());
     case "disc": return noH2(sportsSheet());
     case "alertes": return noH2(alertesSheet());
-    case "courbes": return noH2(courbesReglage()) || '<p class="small muted">Les exercices à suivre apparaissent ici après ta première séance de musculation notée.</p>';
     case "sauv": return '<p class="small">Tes données ne sont que sur ce téléphone. Exporte une sauvegarde régulièrement, par exemple chaque dimanche, et garde-la dans Fichiers ou envoie-la-toi.</p>' + sauvReglage() +
       '<div class="row"><button type="button" class="btn primary" data-act="export">Exporter mes données</button></div><div class="scale"><div class="scale-q"><span>Me rappeler de sauvegarder</span></div><div class="seg" role="group">' + [[7, "7 jours"], [14, "14 jours"], [0, "Jamais"]].map(function (x) { return '<button type="button" data-act="sauvfreq" data-v="' + x[0] + '" aria-pressed="' + (sauvEtat().freq === x[0]) + '">' + x[1] + "</button>"; }).join("") + '</div></div>' +
       '<label class="field" for="file-prog"><span>Restaurer une sauvegarde ou importer un fichier de programme</span><input type="file" id="file-prog" accept=".json,application/json" data-act="import-file"></label>';
@@ -5541,12 +5556,7 @@ function onAct(ev) {
       doc = docFor("seances", b.dataset.id);
       b.dataset.v.split(";").forEach(function (kv) { var p = kv.split("="); if (p[1] !== "") setPath(doc, b.dataset.base + p[0], Number(p[1])); });
       persist(); render(); break;
-    case "courbe":
-      var sel = selectedCurves(), ck = b.dataset.k, ci = sel.indexOf(ck);
-      if (ci >= 0) sel.splice(ci, 1);
-      else if (sel.length >= 4) { toast("4 courbes au plus : retire d'abord une courbe."); break; }
-      else sel.push(ck);
-      D.vue.courbes = sel; persist(); render(); break;
+    case "cbmenu": courbeMenu(b.dataset.k); break;
     case "courbemode": D.vue.mode = b.dataset.v; persist(); render(); break;
     case "volvue": D.vue[b.dataset.k] = b.dataset.v; persist(); render(); break;
     case "volper": D.vue.volPer = b.dataset.v; persist(); render(); break;
