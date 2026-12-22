@@ -2691,7 +2691,8 @@ function grMontre(svg, d, n, x) {
   /* en haut du cadre, ou juste au-dessus du point quand il est haut ; sans sortir des bords */
   var k = w.clientWidth / vb.width;
   b.style.left = Math.max(0, Math.min(w.clientWidth - b.offsetWidth, best[0] * k - b.offsetWidth / 2)) + "px";
-  b.style.top = Math.min((best[1] - 14) * k - b.offsetHeight, 0) + "px";
+  var haut = Math.min((best[1] - 14) * k - b.offsetHeight, 0); b.style.top = haut + "px";
+  c.firstChild.setAttribute("y1", Math.max(0, (haut + b.offsetHeight) / k)); /* le trait part du bas de la bulle */
 }
 function grPos(ev, svg) { var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) / r.width * vb.width, y: (ev.clientY - r.top) / r.height * vb.height }; }
 function chartW() { return Math.max(260, Math.min(600, app.clientWidth || 390) - 74); }
