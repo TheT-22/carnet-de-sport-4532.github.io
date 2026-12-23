@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.28.0";
+var APP_VERSION = "1.29.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -502,6 +502,8 @@ function initialDate() { var t = todayStr(); if (P && t < P.debut) return P.debu
 function inBlock(date) { return !!P && date >= P.debut && date <= lastDay(); }
 function mondayOfDate(date) { return addDays(date, -dow(date)); }
 function blockWeek(mon) { return !!P && mon >= P.debut && mon <= lastDay() && weekOf(mon) <= P.semaines; }
+/* Remplacée par une séance qui a sa propre fiche ce jour-là */
+function remplaceeAilleurs(s) { var p = s && s.smod && s.smod.statut === "remplace" && s.smod.par, r = p && (p.k === "prog" ? p.started && p.t : p.k === "pret" ? p.ref : null); return !!(r && (D.seances[seanceId(s.date, r)] || p.choix)); }
 function isSkipped(s) { return !!(s && s.smod && s.smod.statut === "saute"); }
 function realData(s) { return hasData(s) && !isSkipped(s); }
 function anyData(date) { return valuesOf(D.seances).some(function (s) { return s.date === date && s.type !== "REPOS" && realData(s); }); }
@@ -1020,11 +1022,32 @@ function weightSheet(date) {
     '<label class="field" for="sl-' + date + '"><span>Sommeil (heures)</span>' + inp("pesees", date, "sommeil", sl !== null ? fmtHours(sl) : p.sommeil, 'id="sl-' + date + '" class="n" placeholder="ex. 7 h 30"') + '<span class="tiny muted">Semaine : <b data-avg="sommeil">' + fmtHours(sw.avg) + '</b><span class="sr-only" data-avg="sommeil-n">' + sleepLabel(sw) + "</span></span></label></div>" +
     '<div class="scale"><div class="scale-q"><span>Qualité du sommeil</span><span class="ends">1 très mauvais, 5 excellent</span></div>' + seg("pesees", date, "sq", [1, 2, 3, 4, 5], p.sq, true) + "</div></div>";
 }
+function addOpts(date, types) { return (inBlock(date) ? keysOf(P.sessions) : ["MENSU"]).filter(function (t) { return types.indexOf(t) < 0; }); }
 function addSheet(date, types) {
-  var opts = (inBlock(date) ? keysOf(P.sessions) : ["MENSU"]).filter(function (t) { return types.indexOf(t) < 0; });
-  return '<label class="field" for="add-s"><span>' + (inBlock(date) ? "Séance faite un autre jour, rattrapage, séance en plus ou séance libre" : "Séance libre ou mensurations") + '</span><select id="add-s" data-act="add"><option value="">Ajouter une séance à ce jour</option>' +
-    (libreOf(date) ? "" : '<option value="' + LIBRE + '">Séance libre (hors salle)</option>') + '<option value="CARDIO">Activité cardio (course, vélo, natation)</option>' +
-    opts.map(function (t) { return '<option value="' + t + '">' + esc(sessionName(t, date)) + "</option>"; }).join("") + "</select></label>";
+  var t = types.filter(function (x) { var d = sessionDef(x), s = seance(date, x); return d && d.kind !== "repos" && !hasData(s) && !isReplaced(date, x); })[0], run = sportsOn().some(function (x) { return x.v === "course"; });
+  function b(v, l) { return '<button type="button" class="btn" data-act="addj" data-v="' + v + '">' + l + "</button>"; }
+  return '<section class="sheet" id="ajout"><h2>Ajouter en plus</h2><p class="small muted">' + (t ? esc(shortName(t)) + " reste prévue. Pour faire autre chose à la place, touche « Changer »." : "S'ajoute à ta journée, sans rien remplacer.") + '</p><div class="cg-a">' +
+    (run ? b("recup", "Footing récup.") + b("ef", "Footing zone 2") : "") + b("cardio", run ? "Autre cardio" : "Activité cardio") + b("seance", "Autre séance") + "</div></section>";
+}
+function newCardio(date, sport, ctype) {
+  var n = 1; cardioOf(date).forEach(function (x) { n = Math.max(n, Number(x.type.slice(6)) + 1); });
+  var c = seance(date, "CARDIO" + n, true); c.cardio = 1; c.sport = sport; c.ctype = ctype; return c;
+}
+function voirBloc(id) { var el = document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); }
+function addAct(v) {
+  var date = S.date;
+  if (v === "cardio") { cardioDialog(date, null); return; }
+  if (v === "recup" || v === "ef") { var c = newCardio(date, "course", v); persist(); render(); voirBloc("c-" + c.type); return; }
+  var types = plannedFor(date) || [], opts = addOpts(date, types).filter(function (t) { var x = seance(date, t); return t !== "REPOS" && !(x && (hasData(x) || x.ajoutee)); });
+  var h = '<h2 id="dlg-t">Ajouter une séance</h2><p class="small muted">En plus de ta journée : rattrapage, séance faite un autre jour, séance libre.</p><div class="pick-list">';
+  function row(t, l, d) { return '<button type="button" class="pick" data-sh="t" data-v="' + esc(t) + '"><span><b>' + esc(l) + "</b>" + (d ? '<span class="small">' + esc(d) + "</span>" : "") + '</span><span class="chev" aria-hidden="true">›</span></button>'; }
+  if (!libreOf(date)) h += row(LIBRE, "Séance libre", "Tu composes avec le matériel que tu as.");
+  opts.forEach(function (t) { h += row(t, sessionName(t, date), ""); });
+  openSheet(h + '</div><div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>', function (b, close) {
+    close(); if (b.dataset.sh !== "t") return; var t = b.dataset.v;
+    if (t === LIBRE) { libreDialog(date, null); return; }
+    var s = seance(date, t, true); s.ajoutee = true; persist(); render(); voirBloc("sess-" + seanceId(date, t));
+  }, true);
 }
 function sessionSheet(date, type, w) {
   var s = seance(date, type) || {}, id = seanceId(date, type), st, other = !!(s.programme && (!P || s.programme !== P.id) && hasData(s));
@@ -1040,9 +1063,9 @@ function sessionSheet(date, type, w) {
   if (s.pour) h += '<p class="small muted">' + (s.avanceDe ? "Avancée du " + esc(fmtLong(s.avanceDe)) + ", à la place de « " : "À la place de « ") + esc(shortName(s.pour)) + " ».</p>";
   if (s.change && s.smod && s.smod.statut) { CK = null; return h + chgNote(date, type, s, id) + "</section>"; }
   h += sessBar(date, type, def, s, id, w);
-  var smOpen = smk && ((s.smod && s.smod.statut) || (S.smodOpen && S.smodOpen[id]));
+  var smOpen = smk && s.smod && s.smod.statut;
   CK = smk ? { kind: def.kind, name: def.name, id: id, smod: !smOpen && !hasData(s) } : null;
-  if (smOpen) { var ckh = (def.kind === "tests" || def.kind === "mensu") ? "" : checkin(s, id); CK = null; return h + ckh + '<div data-smod="' + esc(id) + '">' + smodPanel(date, type, def, s, id) + "</div></section>"; }
+  if (smOpen) { var ckh = def.kind === "tests" || def.kind === "mensu" || !hasVal(s.checkin) ? "" : checkin(s, id); CK = null; return h + ckh + '<div data-smod="' + esc(id) + '">' + smodPanel(date, type, def, s, id) + "</div></section>"; }
 
   if (s.adapte && def.kind !== "course" && (s.adapte.repos || def.kind === "sport")) { CK = null; return h + adapteNote(s, id) + "</section>"; }
   if (def.kind === "muscu") h += adapteNote(s, id) + bodyMuscu(date, def, w, s, id);
@@ -1786,10 +1809,11 @@ function repPace(sport, mode, pk, f, v) {
   return sport === "natation" ? fmtTm(v / (ef / 100)) + " /100 m" : paceKm(v / (ef / 1000));
 }
 /* ---------- Saisie ---------- */
+function cardioNom(sport, ctype) { return sport === "course" && ctype === "recup" ? "Footing récupération" : sport === "course" && ctype === "ef" ? "Footing zone 2" : listLabel(SPORTS, sport); }
 function cardioSheet(date, s) {
   var id = seanceId(date, s.type), st = s.arret && s.arret.motif ? '<span class="state warn">Terminée plus tôt</span>' : hasData(s) ? '<span class="state done">Notée</span>' : '<span class="state alt">À noter</span>';
   var ci = cardioInfo(s);
-  var h = '<section class="sheet" id="c-' + esc(s.type) + '"><div class="sheet-head"><div class="titled"><h2>' + esc(listLabel(SPORTS, ci.sport)) + '</h2><span class="small muted">' + esc(listLabel(CTYPES, ci.ctype)) + "</span></div>" + st + "</div>";
+  var h = '<section class="sheet" id="c-' + esc(s.type) + '"><div class="sheet-head"><div class="titled"><h2>' + esc(cardioNom(ci.sport, ci.ctype)) + '</h2><span class="small muted">' + esc(listLabel(CTYPES, ci.ctype)) + "</span></div>" + st + "</div>";
   h += '<div><button type="button" class="linkbtn" data-act="cardioedit" data-id="' + esc(id) + '">Modifier la discipline ou le type</button></div>';
   return h + cardioBody(date, s, id, ci) + '<div data-live="' + esc(id) + '" data-kind="alerta">' + alertAHtml(s, id, ci) + "</div></section>";
 }
@@ -1969,7 +1993,8 @@ function liveUpdate(id) {
   });
 }
 /* Ajout ou modification d'une activité : discipline puis type */
-function cardioDialog(date, id) {
+/* onPick : choisir sans rien enregistrer (remplacement d'une séance) */
+function cardioDialog(date, id, onPick) {
   var cur = id ? D.seances[id] : null, st = { sport: cur ? cur.sport : (sportsOn()[0] || SPORTS[0]).v };
   function draw() {
     var b = fcBands(), sports = sportsOn().slice();
@@ -1993,11 +2018,8 @@ function cardioDialog(date, id) {
     else if (a === "cancel") close();
     else if (a === "type") {
       close();
-      var s = cur;
-      if (!s) {
-        var n = 1; cardioOf(date).forEach(function (x) { n = Math.max(n, Number(x.type.slice(6)) + 1); });
-        s = seance(date, "CARDIO" + n, true); s.cardio = 1;
-      }
+      if (onPick) { onPick(st.sport, b.dataset.v); return; }
+      var s = cur || newCardio(date, st.sport, b.dataset.v);
       s.sport = st.sport; s.ctype = b.dataset.v; persist(); render();
       var el = document.getElementById("c-" + s.type); if (el) el.scrollIntoView({ block: "start" });
     } else if (a === "del") {
@@ -2224,10 +2246,10 @@ function viewSemaine() {
     var d = addDays(mon, i), label, done = dayDone(d);
     if (inBlock(d)) {
       var types = plannedFor(d), lib = libreOf(d), skip = valuesOf(D.seances).filter(function (x) { return x.date === d && isSkipped(x); }).map(function (x) { return x.type; });
-      types = types && types.filter(function (t) { var cx = seance(d, t); return skip.indexOf(t) < 0 && !(cx && cx.change && cx.smod); });
+      types = types && types.filter(function (t) { var cx = seance(d, t); return skip.indexOf(t) < 0 && !(cx && cx.change && cx.smod) && !remplaceeAilleurs(cx); });
       var names = (types || []).map(function (t) { return isReplaced(d, t) ? "Séance libre" : shortName(t); });
       if (lib && !(types || []).some(function (t) { return isReplaced(d, t); })) names.push("Séance libre");
-      valuesOf(D.seances).forEach(function (x) { if (x.date === d && x.type !== LIBRE && !isCardioType(x.type) && realData(x) && !(x.change && x.smod) && (types || []).indexOf(x.type) < 0 && sessionDef(x.type)) names.push(shortName(x.type)); });
+      valuesOf(D.seances).forEach(function (x) { if (x.date === d && x.type !== LIBRE && !isCardioType(x.type) && realData(x) && !(x.change && x.smod) && !remplaceeAilleurs(x) && (types || []).indexOf(x.type) < 0 && sessionDef(x.type)) names.push(shortName(x.type)); });
       if (names.length > 1) names = names.filter(function (n) { return n !== shortName("REPOS"); });
       cardioOf(d).forEach(function (s) { names.push(cardioTitle(s)); });
       var ahead = autoOn() || d < todayStr() ? [] : (plannedBase(d) || []).filter(function (t) { return doneAhead(d, t); });
@@ -2407,7 +2429,7 @@ function mensuSheet() {
   });
   var any = series.some(function (s) { return s.pts.length; });
   var h = '<section class="sheet"><h2>Mensurations</h2>';
-  if (!any) return h + '<p class="small muted">Aucune mesure pour l\'instant. Note tes mensurations le jour du départ, puis toutes les 2 à 4 semaines : dans Aujourd\'hui, « Ajouter une séance » puis « Mensurations ».</p></section>';
+  if (!any) return h + '<p class="small muted">Aucune mesure pour l\'instant. Note tes mensurations le jour du départ, puis toutes les 2 à 4 semaines : dans Aujourd\'hui, « Ajouter en plus », « Autre séance » puis « Mensurations ».</p></section>';
   h += '<p class="small muted">Écart en centimètres depuis ta première mesure, pour comparer les quatre tours sur la même échelle.</p>';
   h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true, inf: function (p, i) { return [s.label, fmt(s.raw[i].y, 1) + " cm", "", fmtJour(p.x) + (i ? " · " + signed(p.y, 1) + " cm depuis le départ" : "")]; } }; }), { unit: "cm", ref: [{ y: 0, label: "première mesure" }] });
   h += '<div class="legend">' + series.map(function (s) {
@@ -4224,21 +4246,41 @@ function profDef(t, d, w) {
 }
 function profOf(t, w) { return profDef(t, sessionDef(t), w); }
 /* Ce qui a vraiment été fait un jour donné (toutes séances confondues) */
+/* facile : seulement du cardio facile ce jour-là (récupération ou zone 2), qui n'occupe pas la journée ;
+   repos : seulement de la récupération active, le jour compte comme un jour de repos */
 function dayActual(date) {
-  var a = null;
-  function add(p) { if (!p) return; a = a || { haut: false, bas: false, frac: false, long: false, sport: false, dur: false, cdur: false, names: [] }; ["haut", "bas", "frac", "long", "sport", "dur", "cdur"].forEach(function (k) { a[k] = a[k] || !!p[k]; }); if (p.name) a.names.push(p.name); }
+  var a = null, nDur = 0, nZ2 = 0;
+  function add(p) { if (!p) return; a = a || { haut: false, bas: false, frac: false, long: false, sport: false, dur: false, cdur: false, names: [] }; ["haut", "bas", "frac", "long", "sport", "dur", "cdur"].forEach(function (k) { a[k] = a[k] || !!p[k]; }); if (p.name) a.names.push(p.name); if (p.easy === "ef") nZ2++; else if (!p.easy) nDur++; }
   valuesOf(D.seances).forEach(function (s) {
     if (s.date !== date) return;
     if (s.smod && s.smod.statut) { var pr = s.smod.par || {}; if (s.smod.statut === "remplace" && pr.k === "sport") add({ sport: true, dur: pr.intensite !== "Légère", name: pr.nom || "Autre sport" }); return; }
     if (!hasData(s)) return;
     if (s.type === LIBRE) { var z = zonesOf((s.liste || []).map(function (it) { var c = CAT[it.k]; return { mu: c ? c.mu : null, n: 1 }; })); add({ haut: z.haut, bas: z.bas, name: "Séance libre" }); return; }
-    if (isCardioType(s.type)) { var ci = cardioInfo(s) || {}; add({ frac: ci.ctype === "fractionne", dur: ci.ctype === "fractionne", name: cardioTitle(s) }); return; }
+    if (isCardioType(s.type)) { var ci = cardioInfo(s) || {}; add({ frac: ci.ctype === "fractionne", dur: ci.ctype === "fractionne", name: cardioTitle(s), easy: ci.ctype === "recup" || ci.ctype === "ef" ? ci.ctype : "" }); return; }
     var w = s.semaine || (P && inBlock(date) ? weekOf(date) : 1), d = s.plan ? { kind: "muscu", ex: s.plan.ex.map(function (x) { return { mu: x.mu, cat: x.cat, sets: [] }; }) } : sessionDef(s.type);
     var p = profDef(s.type, d || defOf(s), w); p.name = shortName(s.type);
     if (p.sport && stypeEffect(s) === "hard") p.cdur = true;
     add(p);
   });
+  if (a) { a.facile = !nDur; a.repos = !nDur && !nZ2; }
   return a;
+}
+/* Journée déjà occupée par une vraie séance (un footing facile ne compte pas) */
+function dayBusy(date) { var a = dayActual(date); return a && !a.facile ? a : null; }
+/* Séances du jour sautées ou remplacées : le carnet ne les repropose pas ce jour-là */
+function writtenOff(date) {
+  var l = valuesOf(D.seances).filter(function (s) { return s.date === date && s.smod && s.smod.statut && P && P.sessions[s.type]; }).map(function (s) { return s.type; });
+  if (PLAN_SANS && PLAN_SANS.date === date && l.indexOf(PLAN_SANS.t) < 0) l.push(PLAN_SANS.t);
+  return l;
+}
+/* Jour où la prévision place la séance t, autre que date */
+function prochainJour(wp, date, t) { for (var k = wp.start; k < 7; k++) if (wp.asg[k] === t && wp.days[k] !== date) return JOURS_L[k]; return null; }
+var PLAN_SANS = null; /* simulation : la semaine si la séance t n'est pas faite le jour date, éventuellement remplacée par « par » */
+function reportJour(date, t, par) {
+  var mon = mondayOfDate(date); if (!autoOn() || !inBlock(date) || mon !== mondayOfDate(todayStr())) return null;
+  var wp; PLAN_SANS = { date: date, t: t, par: par || null };
+  try { wp = weekPlan(mon); } finally { PLAN_SANS = null; }
+  return prochainJour(wp, date, t);
 }
 function doneTypes(date) {
   var out = [];
@@ -4298,41 +4340,53 @@ function mergeP(a, b) { if (!a) return b; if (!b) return a; var o = {}; ["haut",
 /* Calcul de la semaine : ce qui est fait, ce qui reste, et la meilleure façon de placer le reste */
 function flexUnknown(date) {
   if (date !== todayStr()) return false; var ft = flexTypes()[0]; if (!ft) return false;
-  var pj = plj(date); return !pj.sambo && !pj.choix && flexOf(ft).jours.indexOf(dow(date)) >= 0 && !dayActual(date);
+  var pj = plj(date); return !pj.sambo && !pj.choix && flexOf(ft).jours.indexOf(dow(date)) >= 0 && !dayBusy(date) && !writtenOff(date).length;
 }
 /* nf : aujourd'hui sans le sport à jours variables (réponse pas encore donnée) */
 function weekPlan(mon, nf) {
   if (nf === undefined) nf = flexUnknown(todayStr()) && mondayOfDate(todayStr()) === mon;
-  var key = mon + "|" + todayStr() + "|" + (nf ? 1 : 0); if (PLAN_CACHE[key]) return PLAN_CACHE[key];
+  var key = mon + "|" + todayStr() + "|" + (nf ? 1 : 0) + (PLAN_SANS ? "|" + PLAN_SANS.date + PLAN_SANS.t + (PLAN_SANS.par || "") : ""); if (PLAN_CACHE[key]) return PLAN_CACHE[key];
   var today = todayStr(), w = weekOf(mon), days = [], items = weekItems(w), done = [], fixed = {};
   for (var i = 0; i < 7; i++) days.push(addDays(mon, i));
   /* fixes : mensurations, tests, jour de course */
   days.forEach(function (d) { (plannedBaseFixed(d) || []).forEach(function (t) { (fixed[d] = fixed[d] || []).push(t); }); });
   /* séances faites (avant aujourd'hui, et aujourd'hui si déjà notée) */
-  var pool = items.map(function (x) { return x; });
+  var pool = items.map(function (x) { return x; }), cardioCompte = false;
+  /* séances abandonnées pour la semaine */
+  valuesOf(D.seances).forEach(function (s) { if (days.indexOf(s.date) >= 0 && s.smod && s.smod.statut && s.smod.suite === "abandon") for (var k = 0; k < pool.length; k++) if (pool[k].t === s.type) { pool.splice(k, 1); return; } });
   days.forEach(function (d) {
     if (d > today) return;
     doneTypes(d).forEach(function (t) { for (var k = 0; k < pool.length; k++) if (pool[k].t === t) { done.push({ t: t, date: d }); pool.splice(k, 1); return; } });
     /* une activité cardio notée hors programme compte pour la séance de course du programme qui lui correspond */
-    cardioOf(d).forEach(function (c) { if (!realData(c)) return; for (var k = 0; k < pool.length; k++) { var df = P.sessions[pool[k].t]; if (df && df.kind === "course" && cardioFits(c, pool[k].t, w)) { done.push({ t: pool[k].t, date: d }); pool.splice(k, 1); return; } } });
+    cardioOf(d).forEach(function (c) { if (!realData(c)) return; for (var k = 0; k < pool.length; k++) { var df = P.sessions[pool[k].t]; if (df && df.kind === "course" && cardioFits(c, pool[k].t, w)) { if (d === today) cardioCompte = true; done.push({ t: pool[k].t, date: d }); pool.splice(k, 1); return; } } });
   });
   var start = days.indexOf(today) >= 0 ? days.indexOf(today) : mon > today ? 0 : 7, hist = [], restDays = 0;
-  days.forEach(function (d, i) { if (i < start) { var a = dayActual(d); hist[i] = a; if (!a) restDays++; } });
+  days.forEach(function (d, i) { if (i < start) { var a = dayActual(d); hist[i] = a; if (!a || a.repos) restDays++; } });
   var prevDay = dayActual(addDays(mon, -1));
   /* aujourd'hui : séance déjà notée, choix imposé, réponse au sport */
   var forced = {}, todayDone = start < 7 && start === days.indexOf(today) ? dayActual(today) : null;
+  /* un footing facile en plus n'occupe pas la journée ; la zone 2 empêche seulement de la compter comme repos */
+  var z2Today = !!(todayDone && todayDone.facile && !todayDone.repos && !cardioCompte); if (todayDone && todayDone.facile && !cardioCompte) todayDone = null;
   if (start < 7 && days[start] === today) {
-    var pj = plj(today), ft = flexTypes()[0];
+    var pj = plj(today), ft = flexTypes()[0], off = writtenOff(today);
     var chgT = pj.choix && pj.choix !== "REPOS" ? seance(today, pj.choix) : null;
     if (chgT && chgT.pour && !hasData(chgT)) forced[start] = { t: pj.choix };
     else if (todayDone) forced[start] = { done: true, p: todayDone };
-    else if (pj.choix) forced[start] = pj.choix === "REPOS" ? { rest: true } : { t: pj.choix };
-    else if (pj.sambo === "oui" && ft) forced[start] = { t: ft };
+    else if (PLAN_SANS && PLAN_SANS.date === today) forced[start] = PLAN_SANS.par ? { t: PLAN_SANS.par } : { rest: true };
+    else if (pj.choix && off.indexOf(pj.choix) < 0) forced[start] = pj.choix === "REPOS" ? { rest: true } : { t: pj.choix };
+    else if (pj.sambo === "oui" && ft && off.indexOf(ft) < 0) forced[start] = { t: ft };
+    else if (off.length) forced[start] = { rest: true };
     else if (pj.sambo === "non" || nf) forced[start] = { noflex: true };
   }
   /* jours à venir : réponse donnée à l'avance au sport à jours variables */
   var ftA = flexTypes()[0];
   if (ftA) days.forEach(function (d, i) { if (i < start || d <= today || forced[i]) return; var a = plj(d).sambo; if (a === "oui") forced[i] = { t: ftA }; else if (a === "non") forced[i] = { noflex: true }; });
+  /* jours à venir : séance déjà sautée ou remplacée à l'avance */
+  days.forEach(function (d, i) {
+    if (i < start || d <= today) return; var of2 = writtenOff(d); if (!of2.length) return;
+    var x = valuesOf(D.seances).filter(function (s) { return s.date === d && s.pour && s.ajoutee && P.sessions[s.type]; })[0], ps = PLAN_SANS && PLAN_SANS.date === d ? PLAN_SANS.par : null;
+    if (ps || x) forced[i] = { t: ps || x.type }; else if (!(forced[i] && forced[i].t && of2.indexOf(forced[i].t) < 0)) forced[i] = { rest: true };
+  });
   var free = []; for (var j = start; j < 7; j++) free.push(j);
   var best = { cost: Infinity, asg: null }, W = w;
   var uniq = function (arr) { var seen = {}; return arr.filter(function (x) { var k = x.t + (x.flex ? "f" : ""); if (seen[k]) return false; seen[k] = 1; return true; }); };
@@ -4360,7 +4414,7 @@ function weekPlan(mon, nf) {
       if (c === Infinity) return;
       var nl = left.slice(); if (idx >= 0) nl.splice(idx, 1);
       asg[di] = it ? it.t : null;
-      dfs(k + 1, nl, asg, cost + c, all, rests + (all ? 0 : 1), extra);
+      dfs(k + 1, nl, asg, cost + c, all, rests + (all || (z2Today && dte === today) ? 0 : 1), extra);
       asg[di] = undefined;
     }
     if (f && f.done) { asg[di] = "__done"; dfs(k + 1, left, asg, cost + pairCost(prevP, f.p), f.p, rests, extra); asg[di] = undefined; return; }
@@ -4417,7 +4471,7 @@ function autoPlanned(date) {
   doneTypes(date).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
   if (date === today) {
     var pj2 = plj(today), prop = t && t !== "__done" ? t : null;
-    if ((pj2.propose || null) !== prop && !doneTypes(date).length) { plj(today, true).propose = prop; persist(); }
+    if ((pj2.propose || null) !== prop && !doneTypes(date).length && !writtenOff(date).length) { plj(today, true).propose = prop; persist(); }
   }
   return out;
 }
@@ -4427,7 +4481,7 @@ function flexAsk(date) {
   var futur = date > todayStr();
   var ft = flexTypes()[0]; if (!ft) return "";
   var f = flexOf(ft), di = dow(date); if (f.jours.indexOf(di) < 0) return "";
-  if (dayActual(date) && !(plj(date).sambo)) return "";
+  if (dayBusy(date) && !(plj(date).sambo)) return "";
   var wp = weekPlan(mondayOfDate(date)), doneN = wp.done.filter(function (x) { return x.t === ft; }).length, pj = plj(date), nm = P.sessions[ft].name;
   var extra = doneN >= (f.fois || 0);
   if (extra && pj.sambo !== "oui" && doneN > (f.fois || 0)) return "";
@@ -4457,12 +4511,12 @@ function autoTodayNote(date, types) {
     h += '<section class="sheet"><div class="sheet-head"><h2>Hier</h2></div><p class="small"><b>' + esc(shortName(yp.propose)) + " était proposée, rien n'est noté.</b> Faite ou sautée ?</p>" +
       '<div class="row"><button type="button" class="btn" data-act="hiernote" data-date="' + y + '">Je la note</button><button type="button" class="btn" data-act="hiersaute" data-date="' + y + '" data-t="' + esc(yp.propose) + '">Sautée</button></div><p class="tiny muted">« Sautée » : hier compte comme un jour de repos.</p></section>';
   var lastSkip = seance(y, yp.propose || "") || null;
-  if (lastSkip && lastSkip.smod && lastSkip.smod.statut === "saute" && !dayActual(y) && !dayActual(date)) h += '<div class="note info"><b>Hier compte comme repos.</b> Tu peux t\'entraîner aujourd\'hui.</div>';
+  if (lastSkip && lastSkip.smod && lastSkip.smod.statut === "saute" && (!dayActual(y) || dayActual(y).repos) && !dayBusy(date)) h += '<div class="note info"><b>Hier compte comme repos.</b> Tu peux t\'entraîner aujourd\'hui.</div>';
   if (t && t !== "__done" && !doneTypes(date).length && !isReplaced(date, t) && !(seance(date, t) && seance(date, t).pour)) {
     var flexT = flexTypes()[0], isFlex = t === flexT, why = isFlex ? "" : whyToday(date, t);
     var label = pj.choix ? "Choisie par toi" + (pj.force ? ", malgré le conseil" : "") : (!isFlex && flexAsk(date) && !pj.sambo ? "Proposée si pas de " + esc((P.sessions[flexT] || {}).name || "sport").toLowerCase() : "Proposée aujourd'hui");
     h += '<div class="note info stack"><p><b>' + esc(shortName(t)) + " : " + label + ".</b>" + (why ? " Pourquoi : " + esc(why) : "") + '</p><div>' + (pj.choix ? ' <button type="button" class="linkbtn" data-act="autreraz">Revenir à la proposition</button>' : "") + "</div></div>";
-  } else if (!t && !doneTypes(date).length && !dayActual(date)) {
+  } else if (!t && !doneTypes(date).length && !dayActual(date) && !writtenOff(date).length) {
     h += '<div class="note ok stack"><p><b>' + (flexUnknown(date) ? "Si pas de " + esc(P.sessions[flexTypes()[0]].name.toLowerCase()) + " ce soir : repos conseillé." : "Repos conseillé aujourd\'hui.") + "</b> " + (pj.choix === "REPOS" ? "Tu l'as choisi." : "C'est ce qui laisse le plus de place aux séances qui restent, en respectant la récupération.") + '</p><div><button type="button" class="linkbtn" data-act="autreseance">Choisir une séance quand même</button></div></div>';
   }
   if (wp.left.length) {
@@ -4495,18 +4549,19 @@ function weekCard(date) {
   h += '</div><p class="small"><b>Reste à faire :</b> ' + (rest.length ? esc(rest.join(", ")) : "rien, la semaine est complète") + ".</p>";
   return h + '<p class="tiny muted">Pas de jour fixe : chaque jour, le carnet propose la séance qui respecte les temps de récupération, selon ce que tu as déjà fait. La suite de la semaine est une prévision.</p></section>';
 }
+/* Conseil pour faire la séance t un jour donné : { st: ok | maybe | warn, why } */
+function evalSeance(date, t, wp) {
+  var w = wp.w, di = dow(date), p = profOf(t, w), r = pairRule(dayActual(addDays(date, -1)), p), fx = null; (wp.fixed[date] || []).forEach(function (x) { fx = mergeP(fx, profOf(x, w)); });
+  if (sameDay(p, fx) === Infinity) return { st: "warn", why: "le même jour qu'une autre séance dure" };
+  if (r && r.c >= 3) return { st: "warn", why: r.why };
+  var nx = (di + 1) % 7, fl = flexTypes()[0];
+  if (fl && t !== fl && (p.bas || p.frac) && di < 6 && flexOf(fl).jours.indexOf(nx) >= 0 && wp.pool.some(function (x) { return x.t === fl; })) return { st: "warn", why: "veille d'un jour où tu pourrais aller au " + P.sessions[fl].name.toLowerCase() };
+  return { st: t === wp.asg[di] ? "ok" : "maybe", why: "" };
+}
 function autreSheet(date) {
-  var wp = weekPlan(mondayOfDate(date)), w = wp.w, y = dayActual(addDays(date, -1)), di = dow(date), cur = wp.asg[di], rows = [];
+  var wp = weekPlan(mondayOfDate(date)), di = dow(date), cur = wp.asg[di], rows = [];
   var cand = uniqT(wp.pool).filter(function (t) { return !(P.sessions[t].kind === "sport"); });
-  function evalT(t) {
-    var p = profOf(t, w), r = pairRule(y, p), fx = null; (wp.fixed[date] || []).forEach(function (x) { fx = mergeP(fx, profOf(x, w)); });
-    if (sameDay(p, fx) === Infinity) return { st: "warn", why: "le même jour qu'une autre séance dure" };
-    if (r && r.c >= 3) return { st: "warn", why: r.why };
-    var nx = (di + 1) % 7, fl = flexTypes()[0];
-    if (fl && (p.bas || p.frac) && di < 6 && flexOf(fl).jours.indexOf(nx) >= 0 && wp.pool.some(function (x) { return x.t === fl; })) return { st: "warn", why: "veille d'un jour où tu pourrais aller au " + P.sessions[fl].name.toLowerCase() };
-    return { st: t === cur ? "ok" : "maybe", why: "" };
-  }
-  cand.forEach(function (t) { var e = evalT(t); rows.push({ t: t, st: e.st, why: e.why }); });
+  cand.forEach(function (t) { var e = evalSeance(date, t, wp); rows.push({ t: t, st: e.st, why: e.why }); });
   var h = '<h2 id="dlg-t">Choisir une autre séance</h2><div class="pick-list">';
   rows.forEach(function (r) { h += '<button type="button" class="pick ' + r.st + '" data-sh="pick" data-t="' + esc(r.t) + '" data-st="' + r.st + '" data-why="' + esc(r.why) + '"><span><b>' + esc(sessionDef(r.t).name) + '</b><span class="small">' + esc(r.st === "ok" ? "Conseillée aujourd'hui." : r.st === "maybe" ? "Possible aujourd'hui." : "Déconseillée aujourd'hui : " + r.why + ".") + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; });
   h += '<button type="button" class="pick" data-sh="pick" data-t="REPOS" data-st="maybe"><span><b>Repos</b><span class="small">' + (cur ? "Possible : la séance proposée sera replacée plus tard si elle rentre." : "Conseillé aujourd'hui.") + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
@@ -4626,7 +4681,6 @@ function smodKind(date, type, def, s) {
   if (def.kind === "course") { var ci = cardioInfo(s && s.type ? s : { date: date, type: type, programme: progIdFor(type, date), semaine: null }); if (ci && ci.spec && ci.spec.chrono && ci.spec.chrono.race) return "saute"; }
   return "both";
 }
-function smodBtn(id, cls) { return '<div><button type="button" class="btn small ' + (cls || "smod-btn") + '" data-act="smodopen" data-id="' + esc(id) + '">' + (cls ? "Sauter ou remplacer la séance" : "Séance sautée ou remplacée") + "</button></div>"; }
 function progOfType(type) { return isCompType(type) ? compProg() : P; }
 function weekDates(date) { var mon = mondayOfDate(date), out = []; for (var i = 0; i < 7; i++) out.push(addDays(mon, i)); return out; }
 function smodProgOptions(date, type) {
@@ -4646,46 +4700,31 @@ function smodProgOptions(date, type) {
   });
 }
 function smodPanel(date, type, def, s, id) {
-  var m = s.smod || {}, k = smodKind(date, type, def, s), nm = def.short || def.name, h = '<div class="panel">';
-  h += '<div class="scale"><div class="scale-q"><span>Que s\'est-il passé ?</span></div>' + seg("seances", id, "smod.statut", k === "both" ? [{ v: "saute", l: "Sautée" }, { v: "remplace", l: "Remplacée par autre chose" }] : [{ v: "saute", l: "Sautée" }], m.statut) + "</div>";
-  h += '<div class="scale"><div class="scale-q"><span>Pourquoi ?</span></div>' + seg("seances", id, "smod.motif", MOTIFS_SMOD, m.motif) + "</div>";
-  if (m.motif === "douleur") h += '<div class="scale"><div class="scale-q"><span>Où ?</span></div>' + zones(id, "smod.zone", m.zone) + "</div>";
-  if (m.motif === "autre") h += '<label class="field"><span>Précise</span>' + inp("seances", id, "smod.precision", m.precision, "") + "</label>";
-  if (m.statut === "saute") h += '<p class="small muted">' + (def.kind === "tests" ? "Les tests servent à calculer le bloc suivant : fais-les un autre jour avec « Ajouter une séance à ce jour »." : def.kind === "mensu" ? "Tu pourras les noter un autre jour avec « Ajouter une séance à ce jour »." : "Elle compte comme sautée dans ta semaine. Ton programme ne bouge pas : la séance suivante reste prévue.") + "</p>";
-  if (m.statut === "remplace") h += smodRemp(date, type, def, s, id, nm);
-  h += '<div><button type="button" class="linkbtn" data-act="smodundo" data-id="' + esc(id) + '">Revenir à la séance prévue</button></div>';
-  return h + "</div>";
-}
-function smodRemp(date, type, def, s, id, nm) {
-  var par = s.smod.par || {}, h = "";
-  if (par.k === "prog" && par.started) {
-    var d2 = sessionDef(par.t);
-    return '<div class="note info">Remplacée par <b>' + esc(d2 ? d2.name : par.t) + "</b>" + (par.from ? ", avancée du " + esc(fmtLong(par.from)) : "") + " : la séance est plus bas.</div>";
-  }
-  if (par.k === "pret" && par.ref && D.seances[seanceId(date, par.ref)]) return '<div class="note info">Remplacée par <b>' + esc(par.nom) + "</b> : la séance est plus bas.</div>";
-  h += '<div class="scale"><div class="scale-q"><span>Par quoi ?</span></div>';
-  var opts = smodProgOptions(date, type);
-  if (opts.length) {
-    h += '<p class="small"><b>Dans ton programme</b></p><div class="seg stack" role="group">' + opts.map(function (o) {
-      return '<button type="button" data-act="smodprog" data-id="' + esc(id) + '" data-t="' + esc(o.t) + '" aria-pressed="' + (par.k === "prog" && par.t === o.t) + '"><b>' + esc(o.label) + '</b><span class="tiny sub">' + esc(o.sub) + "</span></button>";
-    }).join("") + "</div>";
-  }
-  h += "</div>";
-  if (par.k === "prog" && par.t) {
-    var o = opts.filter(function (x) { return x.t === par.t; })[0], d3 = sessionDef(par.t), sh = d3 ? d3.short || d3.name : par.t;
-    if (o && o.later && !autoOn()) h += '<div class="scale"><div class="scale-q"><span>' + esc(sh) + " était prévue " + esc(fmtLong(o.later)) + '</span></div><div class="seg stack" role="group">' +
-      [["avance", "L'avancer à aujourd'hui : ce jour-là devient libre"], ["plus", "La faire en plus : ce jour-là ne change pas"]].map(function (x) { return '<button type="button" data-act="smodmode" data-id="' + esc(id) + '" data-v="' + x[0] + '" aria-pressed="' + ((par.mode || "avance") === x[0]) + '">' + esc(x[1]) + "</button>"; }).join("") + "</div></div>";
-    h += '<button type="button" class="btn primary wide" data-act="smodgo" data-id="' + esc(id) + '">Commencer ' + esc(sh) + "</button>";
-  }
-  h += '<div class="hr"></div><p class="small"><b>Ou une séance prête de l\'application</b></p><p class="small muted">Full body, haut et bas, push pull legs, selon ton matériel ; récupération active, endurance ou fractionné en course, vélo ou natation.</p>' +
-    '<div><button type="button" class="btn" data-act="smodpret" data-id="' + esc(id) + '">Choisir une séance prête</button></div>';
-  h += '<div class="hr"></div><p class="small"><b>Ou autre chose</b></p><div class="seg" role="group">' + [["mob", "Mobilité, étirements"], ["sport", "Autre sport"]].map(function (x) { return '<button type="button" data-act="smodautre" data-id="' + esc(id) + '" data-v="' + x[0] + '" aria-pressed="' + (par.k === x[0]) + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>";
+  var m = s.smod || {}, par = m.par || {}, nm = def.short || def.name, h = '<div class="panel">', t = "", d2, j;
+  if (m.statut === "remplace") {
+    if (par.k === "prog" && par.t) { d2 = sessionDef(par.t); t = "Remplacée par <b>" + esc(d2 ? d2.name : par.t) + "</b>" + (par.from ? ", avancée du " + esc(fmtLong(par.from)) : "") + (par.started ? " : la séance est plus bas." : "."); }
+    else if (par.k === "pret" && par.ref) t = "Remplacée par <b>" + esc(par.nom) + "</b>" + (D.seances[seanceId(date, par.ref)] ? " : la séance est plus bas." : ".");
+    else if (par.k !== "mob" && par.k !== "sport") t = "Tu n'as pas encore choisi par quoi la remplacer.";
+  } else t = def.kind === "tests" ? "Les tests servent à calculer le bloc suivant : fais-les un autre jour avec « Ajouter en plus », « Autre séance »." : def.kind === "mensu" ? "Tu pourras les noter un autre jour avec « Ajouter en plus », « Autre séance »." : autoOn() && inBlock(date) && !isCompType(type) ? "" : "Elle compte comme sautée dans ta semaine. Ton programme ne bouge pas : la séance suivante reste prévue.";
+  if (t) h += "<p>" + t + "</p>";
   if (par.k === "mob" || par.k === "sport") {
-    if (par.k === "sport") h += '<label class="field"><span>Quel sport ?</span>' + inp("seances", id, "smod.par.nom", par.nom, 'placeholder="ex. Foot, natation, vélo"') + "</label>";
+    h += "<p>Remplacée par <b>" + (par.k === "mob" ? "mobilité, étirements" : "un autre sport") + "</b>.</p>";
+    if (par.k === "sport") h += '<label class="field"><span>Quel sport ?</span>' + inp("seances", id, "smod.par.nom", par.nom, 'placeholder="ex. Foot, escalade"') + "</label>";
     h += '<label class="field"><span>Durée (min)</span>' + inp("seances", id, "smod.par.duree", par.duree, 'inputmode="numeric" placeholder="ex. 30"') + "</label>";
     h += '<div class="scale"><div class="scale-q"><span>Intensité</span></div>' + seg("seances", id, "smod.par.intensite", ["Légère", "Normale", "Très dure"], par.intensite) + "</div>";
   }
-  return h + '<p class="small muted">La séance de remplacement compte dans ta semaine et ta charge, à la place de « ' + esc(nm) + " ».</p>";
+  /* suite dans la semaine, en jours variables */
+  if (autoOn() && inBlock(date) && !isCompType(type) && def.kind !== "tests" && def.kind !== "mensu" && mondayOfDate(date) === mondayOfDate(todayStr())) {
+    if (m.suite === "abandon") h += '<p class="small muted">' + esc(nm) + " est abandonnée cette semaine : les autres jours s'organisent sans elle.</p>";
+    else { var wp = weekPlan(mondayOfDate(date)); j = prochainJour(wp, date, type);
+      var faite = wp.done.some(function (x) { return x.t === type; }) && !wp.pool.some(function (x) { return x.t === type; });
+      h += '<p class="small muted">' + (faite ? esc(nm) + " a été faite un autre jour de la semaine." : j ? esc(nm) + " est reportée. Prévision : " + j + "." : esc(nm) + " ne rentre plus cette semaine en respectant la récupération.") + "</p>"; }
+  }
+  h += '<div class="scale"><div class="scale-q"><span>Pourquoi ? (facultatif)</span></div>' + seg("seances", id, "smod.motif", MOTIFS_SMOD, m.motif) + "</div>";
+  if (m.motif === "douleur") h += '<div class="scale"><div class="scale-q"><span>Où ?</span></div>' + zones(id, "smod.zone", m.zone) + "</div>";
+  if (m.motif === "autre") h += '<label class="field"><span>Précise</span>' + inp("seances", id, "smod.precision", m.precision, "") + "</label>";
+  h += '<div class="row"><button type="button" class="btn small" data-act="chgmenu" data-id="' + esc(id) + '">Modifier mon choix</button><button type="button" class="btn small quiet" data-act="smodundo" data-id="' + esc(id) + '">Revenir à la séance prévue</button></div>';
+  return h + "</div>";
 }
 function smodState(s) { return s.smod && s.smod.statut === "saute" ? '<span class="state warn">Sautée</span>' : s.smod && s.smod.statut === "remplace" ? '<span class="state alt">Remplacée</span>' : ""; }
 function smodText(s) {
@@ -4702,6 +4741,7 @@ function smodCleanup(date, s) {
     var x = seance(date, p.t);
     if (x && !hasData(x) && x.pour) delete D.seances[seanceId(date, p.t)];
     if (!(x && hasData(x)) && p.from && D.avances) delete D.avances[p.from + "_" + p.t];
+    if (p.choix && !(x && hasData(x))) { var pc = plj(date, true); if (pc.choix === p.t) { delete pc.choix; delete pc.force; } if (p.t === flexTypes()[0] && pc.sambo === "oui") delete pc.sambo; }
   }
   if (p.k === "pret" && p.ref) { var y = D.seances[seanceId(date, p.ref)]; if (y && !hasData(y)) delete D.seances[seanceId(date, p.ref)]; }
 }
@@ -4712,38 +4752,30 @@ function lendemainDur(date) {
   (r.types || []).forEach(function (t) { var x = seance(y, t); if (x && x.intensite === "Très dure") found = sessionDef(t); });
   return found ? { name: found.short || found.name, texte: r.texte } : null;
 }
-function smodPretDialog(date, type, id) {
-  var st = { mat: (D.vue && D.vue.matPret) || "salle", sport: (sportsOn()[0] || SPORTS[0]).v };
+/* Séance prête de musculation à la place de la séance prévue ; onPick(nom) est appelé une fois la séance créée */
+function smodPretDialog(date, onPick) {
+  var st = { mat: (D.vue && D.vue.matPret) || "salle" };
   function draw() {
     var h = '<h2 id="dlg-t">Choisir une séance prête</h2><div class="scale"><div class="scale-q"><span>Ton matériel</span></div><div class="seg" role="group">' + MATS.map(function (m) { return '<button type="button" data-sh="mat" data-v="' + m.v + '" aria-pressed="' + (st.mat === m.v) + '">' + esc(m.l) + "</button>"; }).join("") + "</div></div>";
-    h += '<p class="grp-t">Musculation</p><div class="pick-list">';
+    h += '<div class="pick-list">';
     ["fb", "hb", "ppl"].forEach(function (org) { ((MODELES[st.mat] || {})[org] || []).forEach(function (tp, i) {
       var ex = tp[1], names = ex.slice(0, 3).map(function (x) { return CAT[x.k] ? CAT[x.k].n.toLowerCase() : x.k; }).join(" / ");
       h += '<button type="button" class="pick" data-sh="tpl" data-org="' + org + '" data-i="' + i + '"><span><b>' + esc(tp[0]) + '</b><span class="small muted">' + ex.length + " exercices · " + esc(names) + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
     }); });
-    h += '</div><p class="grp-t">Cardio</p><div class="seg" role="group">' + sportsOn().map(function (o) { return '<button type="button" data-sh="sport" data-v="' + o.v + '" aria-pressed="' + (st.sport === o.v) + '">' + esc(o.l) + "</button>"; }).join("") + '</div><div class="pick-list">';
-    CTYPES.forEach(function (c) { h += '<button type="button" class="pick" data-sh="ctype" data-v="' + c.v + '"><span><b>' + esc(c.l) + '</b><span class="small muted">' + esc(c.d) + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; });
     return h + '</div><div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>';
   }
   openSheet(draw(), function (b, close, back) {
-    var a = b.dataset.sh, s = seance(date, type, true);
-    if (a === "mat" || a === "sport") { st[a] = b.dataset.v; if (a === "mat") { D.vue.matPret = st.mat; persist(); } back.querySelector(".dialog").innerHTML = draw(); var f = back.querySelector('[data-sh="' + a + '"][data-v="' + b.dataset.v + '"]'); if (f) f.focus(); return; }
+    var a = b.dataset.sh;
+    if (a === "mat") { st.mat = b.dataset.v; D.vue.matPret = st.mat; persist(); back.querySelector(".dialog").innerHTML = draw(); var f = back.querySelector('[data-sh="' + a + '"][data-v="' + b.dataset.v + '"]'); if (f) f.focus(); return; }
     if (a === "cancel") { close(); return; }
     if (a === "tpl") {
       var tp = MODELES[st.mat][b.dataset.org][Number(b.dataset.i)], cur = libreOf(date);
-      if (cur && hasData(cur)) { close(); dialog("Une séance libre existe déjà", '<p class="small">Tu as déjà noté une séance libre aujourd\'hui. Ajoute les exercices dedans, ou choisis une séance de cardio.</p>', [{ label: "OK", cls: "primary" }]); return; }
+      if (cur && hasData(cur)) { close(); dialog("Une séance libre existe déjà", '<p class="small">Tu as déjà noté une séance libre aujourd\'hui. Ajoute les exercices dedans, ou choisis autre chose.</p>', [{ label: "OK", cls: "primary" }]); return; }
       close();
       var L = seance(date, LIBRE, true); L.libre = true; L.lieu = st.mat === "salle" ? "salle" : st.mat === "street" ? "dehors" : "maison"; if (L.lieu === "maison") L.lim = true; L.modele = tp[0]; L.nU = 0; L.liste = [];
       tp[1].forEach(function (x) { L.nU++; var it = { u: "lx" + L.nU, k: x.k, cible: x.s + " × " + x.r }; if (x.note) it.consigne = x.note; L.liste.push(it); });
-      s.smod.par = { k: "pret", nom: tp[0], ref: LIBRE };
-    } else if (a === "ctype") {
-      close();
-      var n = 1; cardioOf(date).forEach(function (x) { n = Math.max(n, Number(x.type.slice(6)) + 1); });
-      var c = seance(date, "CARDIO" + n, true); c.cardio = 1; c.sport = st.sport; c.ctype = b.dataset.v;
-      s.smod.par = { k: "pret", nom: listLabel(CTYPES, b.dataset.v) + " (" + listLabel(SPORTS, st.sport).toLowerCase() + ")", ref: "CARDIO" + n };
-    } else return;
-    persist(); render();
-    var el = document.getElementById(s.smod.par.ref === LIBRE ? "libre" : "c-" + s.smod.par.ref); if (el) el.scrollIntoView({ block: "start" });
+      onPick(tp[0]);
+    }
   }, true);
 }
 /* ================= « Changer » : une seule entrée pour tout ce qui modifie la séance prévue ================= */
@@ -4759,46 +4791,108 @@ function sessBar(date, type, def, s, id, w) {
   var can = smodKind(date, type, def, s) || def.kind === "muscu";
   var info = sessCount(def, s, w), h = "";
   if (can || info) h += '<div class="sess-bar"><span class="small muted grow">' + esc(info) + "</span>" + (can ? '<button type="button" class="btn small" data-act="chgmenu" data-id="' + esc(id) + '">Changer</button>' : "") + "</div>";
+  if (def.kind === "muscu" && !s.lim) h += '<div><button type="button" class="linkbtn lim-btn" data-act="toggle" data-col="seances" data-id="' + esc(id) + '" data-path="lim">Charges limitées aujourd\'hui ?</button></div>';
   if (s.lim) h += '<div class="note info stack"><p><b>Charges limitées aujourd\'hui.</b> La séance compte comme faite, mais pas dans tes courbes de force ni pour les charges conseillées.</p><div><button type="button" class="linkbtn" data-act="toggle" data-col="seances" data-id="' + esc(id) + '" data-path="lim">Retirer</button></div></div>';
   return h;
 }
+/* Bouton « Changer ». Séance commencée : passer à une autre ou terminer. Sinon un seul écran ; rien n'est enregistré avant « Valider ». */
 function changerSheet(id) {
   var us = id.lastIndexOf("_"), date = id.slice(0, us), type = id.slice(us + 1), s = seance(date, type) || {}, def = sessionDef(type) || defOf(s);
   if (!def) return;
-  var smk = smodKind(date, type, def, s), started = hasData(s) && !(s.smod && s.smod.statut), today = date === todayStr(), nm = shortName(type), items = [];
-  if (started) {
-    if (canChange(date, type, def, s)) items.push(["chg", "Passer à une autre séance", "Les séries déjà notées sont gardées ou effacées, au choix."]);
-    if (def.kind === "muscu" && !(s.arret && s.arret.motif)) items.push(["arret", "Terminer plus tôt", "Les exercices non notés comptent comme non faits."]);
-  } else {
-    if (smk === "both" && autoOn() && today && inBlock(date)) items.push(["autre", "Faire une autre séance du programme", "Le carnet indique celles qui sont conseillées aujourd'hui."]);
-    else if (smk === "both") items.push(["prog", "Faire une autre séance du programme", "Avancer une séance de la semaine, ou la faire en plus."]);
-    if (def.kind === "muscu" && !libreOf(date)) items.push(["libre", "Séance libre", "Hors de ta salle, avec le matériel que tu as."]);
-    if (smk === "both") items.push(["pret", "Séance prête de l'application", "Full body, haut et bas, course, vélo ou natation, selon ton matériel."]);
-    if (smk === "both") items.push(["sport", "Autre sport ou mobilité", "Foot, vélo, étirements… : compte dans ta charge de la semaine."]);
-    if (smk) items.push(["saute", today || date > todayStr() ? "Sauter la séance" : "Séance non faite", "Elle compte comme sautée ; le programme ne bouge pas."]);
-  }
-  var h = '<h2 id="dlg-t">Changer la séance</h2><p class="small muted">' + esc(sessionName(type, date)) + (started ? ", déjà commencée." : ".") + '</p><div class="pick-list">';
+  if (hasData(s) && !(s.smod && s.smod.statut)) { startedSheet(id, date, type, def, s); return; }
+  var k = smodKind(date, type, def, s); if (!k) return;
+  remplaceSheet(id, date, type, def, s, k);
+}
+function startedSheet(id, date, type, def, s) {
+  var items = [];
+  if (canChange(date, type, def, s)) items.push(["chg", "Passer à une autre séance", "Les séries déjà notées sont gardées ou effacées, au choix."]);
+  if (def.kind === "muscu" && !(s.arret && s.arret.motif)) items.push(["arret", "Terminer plus tôt", "Les exercices non notés comptent comme non faits."]);
+  var h = '<h2 id="dlg-t">Changer la séance</h2><p class="small muted">' + esc(sessionName(type, date)) + ', déjà commencée.</p><div class="pick-list">';
   items.forEach(function (x) { h += '<button type="button" class="pick" data-sh="' + x[0] + '"><span><b>' + esc(x[1]) + '</b><span class="small">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; });
-  h += "</div>";
-  if (def.kind === "muscu") h += '<button type="button" role="checkbox" aria-checked="' + !!s.lim + '" class="chk-item" data-sh="lim"><span class="box" aria-hidden="true"></span><span class="grow"><b>Charges limitées aujourd\'hui</b><span class="small muted">Sans ton matériel habituel : la séance compte, mais pas dans tes courbes de force ni pour les charges conseillées.</span></span></button>';
-  h += '<div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>';
-  openSheet(h, function (b, close) {
-    var a = b.dataset.sh, x;
+  if (!items.length) h += '<p class="small muted">La séance est notée : corrige-la directement, ou ajoute une activité avec « Ajouter en plus ».</p>';
+  openSheet(h + '</div><div><button type="button" class="btn wide" data-sh="cancel">Fermer</button></div>', function (b, close) {
+    var a = b.dataset.sh; close();
+    if (a === "chg") chgSheet(date, type);
+    else if (a === "arret") { seance(date, type, true).arret = { ouvert: true }; persist(); render(); var ar = document.querySelector("#sess-" + CSS.escape(id) + " .panel"); if (ar) ar.scrollIntoView({ block: "center" }); }
+  }, true);
+}
+function remplaceSheet(id, date, type, def, s, k) {
+  var nm = def.short || def.name, today = date === todayStr(), auto = autoOn() && inBlock(date) && !isCompType(type), wp = auto ? weekPlan(mondayOfDate(date)) : null, bnd = fcBands();
+  var part = !(def.kind === "tests" || def.kind === "mensu") && k === "both", opts = smodProgOptions(date, type), run = sportsOn().some(function (x) { return x.v === "course"; });
+  if (auto) opts = opts.filter(function (o) { return wp.pool.some(function (x) { return x.t === o.t; }); });
+  opts.forEach(function (o) {
+    var e = auto && today ? evalSeance(date, o.t, wp) : null, inf = o.sub.split(" · ")[1] || "";
+    o.warn = !!(e && e.st === "warn"); o.why = o.warn ? e.why : "";
+    o.txt = e ? (o.warn ? "Déconseillée aujourd'hui : " + e.why + "." : "Possible aujourd'hui.") : inf ? inf.charAt(0).toUpperCase() + inf.slice(1) + "." : o.sub;
+  });
+  var fcR = bnd ? "Très facile, moins de " + bnd.recupHi + " bpm. " : "Très facile. ", fcZ = bnd ? "Facile, tu peux parler. " + bnd.efLo + " à " + bnd.efHi + " bpm." : "Facile, tu peux tenir une conversation.";
+  var G = [];
+  if (part) {
+    if (opts.length) G.push(["prog", "Une autre séance du programme", opts.map(function (o) { return shortName(o.t); }).join(", "), opts.map(function (o) { return ["p:" + o.t, o.label, o.txt, o.warn]; })]);
+    G.push(["cardio", run ? "Un footing ou du cardio" : "Du cardio", (run ? "Récupération, zone 2, " : "") + sportsOn().filter(function (x) { return x.v !== "course"; }).map(function (x) { return x.l.toLowerCase(); }).join(", "),
+      (run ? [["recup", "Footing récupération", fcR + "Ressenti 1 à 2 sur 10."], ["ef", "Footing zone 2", fcZ]] : []).concat([["cardio", run ? "Autre cardio" : "Choisir une activité", "Tu choisis la discipline et le type de séance."]])]);
+    var A = []; if (def.kind === "muscu" && !libreOf(date)) A.push(["libre", "Séance libre", "Tu composes avec le matériel que tu as."]);
+    A.push(["pret", "Séance prête de musculation", "Full body, haut et bas, push pull legs, selon ton matériel."], ["sport", "Autre sport", "Tu notes le sport, la durée et l'intensité."], ["mob", "Mobilité, étirements", "Tu notes la durée et l'intensité."]);
+    G.push(["autre", "Autre chose", "Séance libre, séance prête, sport, mobilité", A]);
+  }
+  G.push(["rien", date < todayStr() ? "Séance non faite" : today ? "Pas de séance aujourd'hui" : "Pas de séance ce jour-là", "Repos, fatigue, imprévu", []]);
+  var st = { g: part ? null : "rien", v: part ? null : "rien", suite: "report", mode: "avance" };
+  function sel() { return opts.filter(function (o) { return "p:" + o.t === st.v; })[0]; }
+  function draw() {
+    var o = sel(), h = '<h2 id="dlg-t">' + (part ? "Que fais-tu à la place ?" : "Changer la séance") + '</h2><p class="small muted">Prévu : ' + esc(sessionName(type, date)) + ".</p>";
+    if (part) h += '<div class="cg">' + G.map(function (g) {
+      var on = st.g === g[0];
+      return '<div class="cg-b' + (on ? " on" : "") + '"><button type="button" class="cg-h" data-sh="g" data-v="' + g[0] + '" aria-expanded="' + on + '"><span class="grow"><b>' + esc(g[1]) + "</b>" + (on && g[3].length ? "" : '<span class="small muted">' + esc(g[2]) + "</span>") + "</span>" + (g[3].length ? ICON_V : '<span class="radio' + (on ? " on" : "") + '" aria-hidden="true"></span>') + "</button>" +
+        (on && g[3].length ? '<div role="radiogroup" aria-label="' + esc(g[1]) + '">' + g[3].map(function (x) { return '<button type="button" class="opt" role="radio" data-sh="v" data-v="' + esc(x[0]) + '" aria-checked="' + (st.v === x[0]) + '"><span class="radio" aria-hidden="true"></span><span><b>' + esc(x[1]) + '</b><span class="small ' + (x[3] ? "cg-w" : "muted") + '">' + esc(x[2]) + "</span></span></button>"; }).join("") + "</div>" : "") + "</div>";
+    }).join("") + "</div>";
+    if (o && o.warn) h += '<div class="note warn">Tu peux la faire quand même : la séance risque d\'être moins bonne et la fatigue de s\'accumuler, avec un risque de surmenage si ça se répète.</div>';
+    if (o && !auto && o.later) h += '<div class="scale"><div class="scale-q"><span><b>' + esc(shortName(o.t)) + " était prévue " + esc(fmtLong(o.later)) + '</b></span></div><div class="seg stack" role="group">' + [["avance", "L'avancer", "Ce jour-là devient libre."], ["plus", "La faire en plus", "Ce jour-là ne change pas."]].map(function (x) { return '<button type="button" data-sh="mode" data-v="' + x[0] + '" aria-pressed="' + (st.mode === x[0]) + '"><b>' + x[1] + '</b><span class="tiny sub">' + x[2] + "</span></button>"; }).join("") + "</div></div>";
+    if (st.v === "libre") { var zt = zoneTxt(profOf(type, P && inBlock(date) ? weekOf(date) : 1)); if (zt) h += '<p class="small muted">Elle peut compter comme ' + esc(nm) + " si tu y travailles surtout " + zt + ".</p>"; }
+    else if (st.v && part) h += suiteHtml(o);
+    else if (st.v) h += '<p class="small muted">' + (def.kind === "tests" || def.kind === "mensu" ? "Tu pourras la faire un autre jour avec « Ajouter en plus », « Autre séance »." : "Elle compte comme non faite.") + "</p>";
+    return h + '<div class="row"><button type="button" class="btn primary grow" data-sh="go"' + (st.v ? "" : " disabled") + ">" + (!part ? "Sauter la séance" : o && o.warn ? "Valider quand même" : st.v === "libre" || st.v === "pret" || st.v === "cardio" ? "Continuer" : "Valider") + '</button><button type="button" class="btn quiet" data-sh="cancel">Annuler</button></div>';
+  }
+  /* Et la séance prévue ? Reportée dans la semaine ou abandonnée (jours variables seulement) */
+  function suiteHtml(o) {
+    if (!auto) return '<p class="small muted">' + esc(nm) + " compte comme " + (st.v === "rien" ? "sautée" : "remplacée") + ". Les autres jours de ton programme ne changent pas.</p>";
+    if (mondayOfDate(date) !== mondayOfDate(todayStr())) return "";
+    var j = reportJour(date, type, o ? o.t : null); st.jour = j;
+    if (!j) return '<p class="small muted"><b>' + esc(nm) + "</b> ne rentre plus cette semaine en respectant la récupération : la semaine prochaine repart normalement.</p>";
+    return '<div class="scale"><div class="scale-q"><span><b>Et ' + esc(nm) + ' ?</b></span></div><div class="seg stack" role="group">' + [["report", "La reporter", "Prévision : " + j + "."], ["abandon", "L'abandonner cette semaine", "Les autres jours s'organisent sans elle."]].map(function (x) { return '<button type="button" data-sh="suite" data-v="' + x[0] + '" aria-pressed="' + (st.suite === x[0]) + '"><b>' + x[1] + '</b><span class="tiny sub">' + esc(x[2]) + "</span></button>"; }).join("") + "</div></div>";
+  }
+  function efface() { var x = seance(date, type); if (x && x.smod) { smodCleanup(date, x); delete x.smod; } }
+  function note(smod) { efface(); var x = seance(date, type, true); if (auto && st.suite === "abandon" && st.jour) smod.suite = "abandon"; x.smod = smod; return x; }
+  function fini(el) { persist(); render(); voirBloc(el); }
+  function cardio(sport, ct) { efface(); var c = newCardio(date, sport, ct), n = cardioNom(sport, ct); if (n === listLabel(SPORTS, sport)) n = listLabel(CTYPES, ct) + " (" + n.toLowerCase() + ")"; note({ statut: "remplace", par: { k: "pret", nom: n, ref: c.type } }); fini("c-" + c.type); }
+  function go() {
+    var o = sel(), v = st.v, x;
+    if (v === "recup" || v === "ef") return cardio("course", v);
+    if (v === "cardio") return cardioDialog(date, null, cardio);
+    if (v === "libre") { efface(); return libreDialog(date, type); }
+    if (v === "pret") return smodPretDialog(date, function (nom) { note({ statut: "remplace", par: { k: "pret", nom: nom, ref: LIBRE } }); fini("libre"); });
+    if (v === "sport" || v === "mob") { note({ statut: "remplace", par: { k: v } }); return fini("sess-" + id); }
+    if (v === "rien") { note({ statut: "saute" }); return fini("sess-" + id); }
+    if (auto && today) {
+      var ft = flexTypes()[0], pj = plj(date, true);
+      if (st.suite === "abandon" && st.jour) note({ statut: "remplace", par: { k: "prog", t: o.t, started: true, choix: 1 } }); else efface();
+      pj = plj(date, true); delete pj.choix; delete pj.force;
+      if (o.t === ft && flexOf(ft).jours.indexOf(dow(date)) >= 0) pj.sambo = "oui"; else { pj.choix = o.t; if (o.warn) pj.force = true; }
+      return fini("sess-" + seanceId(date, o.t));
+    }
+    x = note({ statut: "remplace", par: { k: "prog", t: o.t, mode: st.mode, started: true } });
+    var n = seance(date, o.t, true); n.ajoutee = true; n.pour = type;
+    if (o.later && !auto && st.mode === "avance") { D.avances = D.avances || {}; D.avances[o.later + "_" + o.t] = date; x.smod.par.from = o.later; n.avanceDe = o.later; }
+    fini("sess-" + seanceId(date, o.t));
+  }
+  openSheet(draw(), function (b, close, back) {
+    var a = b.dataset.sh, v = b.dataset.v;
     if (a === "cancel") { close(); return; }
-    if (a === "lim") { x = seance(date, type, true); if (x.lim) delete x.lim; else x.lim = true; persist(); render(); b.setAttribute("aria-checked", !!x.lim); return; }
-    close();
-    if (a === "chg") return chgSheet(date, type);
-    if (a === "autre") return autreSheet(date);
-    if (a === "libre") return libreDialog(date, type);
-    x = seance(date, type, true);
-    if (a === "arret") { x.arret = { ouvert: true }; persist(); render(); var ar = document.querySelector("#sess-" + CSS.escape(id) + " .panel"); if (ar) ar.scrollIntoView({ block: "center" }); return; }
-    smodCleanup(date, x);
-    if (a === "saute") x.smod = { statut: "saute" };
-    else if (a === "prog") x.smod = { statut: "remplace" };
-    else if (a === "sport") x.smod = { statut: "remplace", par: { k: "sport" } };
-    else if (a === "pret") { x.smod = { statut: "remplace", par: {} }; persist(); smodPretDialog(date, type, id); return; }
-    S.smodOpen = S.smodOpen || {}; S.smodOpen[id] = true; persist(); render();
-    var el = document.getElementById("sess-" + id); if (el) el.scrollIntoView({ block: "start" });
+    if (a === "go") { if (!st.v) return; close(); go(); return; }
+    if (a === "g") { if (st.g === v && v !== "rien") { st.g = null; st.v = null; } else { st.g = v; st.v = v === "rien" ? "rien" : null; } }
+    else st[a] = v;
+    var dl = back.querySelector(".dialog"), y = dl.scrollTop; dl.innerHTML = draw(); dl.scrollTop = y;
+    var f = Array.prototype.filter.call(dl.querySelectorAll('[data-sh="' + a + '"]'), function (e) { return e.dataset.v === v; })[0]; if (f) f.focus({ preventScroll: true });
+    var go2 = dl.querySelector('[data-sh="go"]'); if (a === "v" || v === "rien") go2.scrollIntoView({ block: "nearest" });
   }, true);
 }
 /* ================= Changer de séance en cours =================
@@ -5020,23 +5114,8 @@ function chgUndo(id) {
   else run();
 }
 function smodAct(b) {
-  var id = b.dataset.id, s = D.seances[id] || null, a = b.dataset.act, us = id.lastIndexOf("_"), date = id.slice(0, us), type = id.slice(us + 1);
-  if (a === "smodopen") { S.smodOpen = S.smodOpen || {}; S.smodOpen[id] = true; render(); var p = document.querySelector('[data-smod="' + id + '"]'); if (p) p.scrollIntoView({ block: "nearest" }); return; }
-  if (a === "smodundo") { if (s) { smodCleanup(date, s); delete s.smod; } if (S.smodOpen) delete S.smodOpen[id]; persist(); render(); return; }
-  s = seance(date, type, true); s.smod = s.smod || { statut: "remplace" }; s.smod.statut = "remplace";
-  if (a === "smodprog") { var keep = s.smod.par && s.smod.par.k === "prog" && s.smod.par.t === b.dataset.t; if (!keep) { smodCleanup(date, s); s.smod.par = { k: "prog", t: b.dataset.t, mode: "avance" }; } }
-  else if (a === "smodmode") s.smod.par.mode = b.dataset.v;
-  else if (a === "smodautre") { if (!(s.smod.par && s.smod.par.k === b.dataset.v)) { smodCleanup(date, s); s.smod.par = { k: b.dataset.v }; } }
-  else if (a === "smodpret") { smodCleanup(date, s); s.smod.par = {}; persist(); smodPretDialog(date, type, id); return; }
-  else if (a === "smodgo") {
-    var par = s.smod.par, o = smodProgOptions(date, type).filter(function (x) { return x.t === par.t; })[0];
-    var x = seance(date, par.t, true); x.ajoutee = true; x.pour = type;
-    if (o && o.later && !autoOn() && (par.mode || "avance") === "avance") { D.avances = D.avances || {}; D.avances[o.later + "_" + par.t] = date; par.from = o.later; x.avanceDe = o.later; }
-    par.started = true; persist(); render();
-    var el = document.getElementById("sess-" + seanceId(date, par.t)); if (el) el.scrollIntoView({ block: "start" });
-    return;
-  }
-  persist(); render();
+  var id = b.dataset.id, s = D.seances[id] || null, us = id.lastIndexOf("_"), date = id.slice(0, us);
+  if (s) { smodCleanup(date, s); delete s.smod; } persist(); render();
 }
 
 /* ================= Claude (sans API) ================= */
@@ -5542,7 +5621,7 @@ function onAct(ev) {
     case "menu": openMenu(); break;
     case "flexans": case "autreseance": case "autreraz": case "forcer": case "hiernote": case "hiersaute": case "fxfaire": case "fxrepos": planAct(b); break;
     case "planmode": case "flexfois": case "flexjour": planRegAct(b); break;
-    case "smodopen": case "smodundo": case "smodprog": case "smodmode": case "smodautre": case "smodpret": case "smodgo": smodAct(b); break;
+    case "smodundo": smodAct(b); break;
     case "view": D.astuceVue = true; persist(); if (b.dataset.v === "reglages") { openMenu(b.dataset.r); break; } S.view = b.dataset.v; render(); window.scrollTo(0, 0); break;
     case "week": S.mon = addDays(S.mon, 7 * Number(b.dataset.d)); S.stripMon = S.mon; render(); break;
     case "sansprog": D.sansProgramme = true; persistNow(); S.date = todayStr(); S.mon = mondayOfDate(S.date); S.view = "jour"; render(); window.scrollTo(0, 0); break;
@@ -5581,6 +5660,7 @@ function onAct(ev) {
     case "chgopen": (function () { var cid = b.dataset.id, ci = cid.lastIndexOf("_"); chgSheet(cid.slice(0, ci), cid.slice(ci + 1)); })(); break;
     case "chgundo": chgUndo(b.dataset.id); break;
     case "librecpt": (function () { var L = libreOf(S.date); if (!L) return; var v = b.dataset.v; if (v === "") delete L.compte; else { L.compte = v === "1"; delete L.compte; var au = libreCompte(L, L.remplace, S.date).auto; if (!!au !== (v === "1")) L.compte = v === "1"; } persist(); render(); })(); break;
+    case "addj": addAct(b.dataset.v); break;
     case "cardiostart": cardioDialog(S.date, null); break;
     case "cardioedit": cardioDialog(S.date, b.dataset.id); break;
     case "fmtmode": doc = docFor("seances", b.dataset.id); setPath(doc, "fmt.mode", b.dataset.v); persist(); render(); break;
@@ -5697,10 +5777,7 @@ app.addEventListener("pointerup", function (ev) {
 });
 function onChange(ev) {
   var el = ev.target;
-  if (el.dataset.act === "add" && el.value === LIBRE) { el.value = ""; libreDialog(S.date, null); return; }
-  if (el.dataset.act === "add" && el.value === "CARDIO") { el.value = ""; cardioDialog(S.date, null); return; }
   if (el.dataset.col === "profil" || (el.dataset.path && /^fmt\./.test(el.dataset.path))) { if (drawerEl().contains(el)) { S.menuDirty = true; S.noMenuSync = true; } render(); return; }
-  if (el.dataset.act === "add" && el.value) { var s = seance(S.date, el.value, true); s.ajoutee = true; persist(); render(); return; }
   if (el.dataset.act === "import-file" && el.files && el.files[0]) { importFile(el.files[0]); el.value = ""; return; }
   if (el.dataset.act === "edsel" && S.ed) {
     var dd = S.ed.d;
