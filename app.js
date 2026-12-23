@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.29.0";
+var APP_VERSION = "1.30.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1171,6 +1171,7 @@ function bodyMuscu(date, def, w, s, id) {
     }
     h += "</div>";
   });
+  h += plusBloc(s, id, date);
   h += '<div class="hr"></div>' + arretBlock(s, id) + bilan(s, id, true, { duree: true, charge: true });
   return h;
 }
@@ -1308,7 +1309,10 @@ function progEx(s, id) {
 function catRows(s, k) {
   var out = [];
   if (s.type === LIBRE) (s.liste || []).forEach(function (it) { if (catK(it.k) === k && s.sets && s.sets[it.u]) out = out.concat(rowsFor(CAT[k], s.sets[it.u])); });
-  else if (s.sets) keysOf(s.sets).forEach(function (exId) { var e = progEx(s, exId); if (e && e.cat === k) out = out.concat(rowsOk(s.sets[exId])); });
+  else if (s.sets) {
+    keysOf(s.sets).forEach(function (exId) { var e = progEx(s, exId); if (e && e.cat === k) out = out.concat(rowsOk(s.sets[exId])); });
+    plusListe(s).forEach(function (it) { if (catK(it.k) === k && s.sets[it.u]) out = out.concat(rowsFor(CAT[k], s.sets[it.u])); });
+  }
   if (s.type !== LIBRE) keysOf(s.remp).forEach(function (exId) { var r = s.remp[exId]; if (r && r.sets && rempCat(r) === k) out = out.concat(rowsOk(r.sets)); });
   return out;
 }
@@ -1320,7 +1324,7 @@ function lastCat(k, before) {
 }
 function lastAutre(nom, before) {
   var key = String(nom).trim().toLowerCase();
-  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.type === LIBRE && suggestOk(s); }).sort(byDateDesc);
+  var list = valuesOf(D.seances).filter(function (s) { return s.date < before && s.liste && suggestOk(s); }).sort(byDateDesc);
   for (var i = 0; i < list.length; i++) {
     var s = list[i], rows = [];
     (s.liste || []).forEach(function (it) { if (it.k === "autre" && String(it.nom || "").trim().toLowerCase() === key && s.sets && s.sets[it.u]) rows = rows.concat(rowsOk(s.sets[it.u])); });
@@ -1363,12 +1367,14 @@ function libreSheet(date) {
   h += '<div class="hr"></div>' + arretBlock(s, id) + bilan(s, id, true, { duree: true, charge: true });
   return h + "</section>";
 }
-function libreEx(s, id, it, i, date) {
+/* plus : exercice ajouté à une séance du programme (code « + », bouton Replier, conseil pour le lendemain) */
+function libreEx(s, id, it, i, date, plus) {
   var c = CAT[it.k] || null, time = !!(c && c.time), rows = (s.sets && s.sets[it.u]) || {}, n = Math.max(parseInt(it.cible, 10) || (time ? 2 : 3), keysOf(rows).length), name = libreName(it);
-  var h = '<div class="ex" id="ex-' + esc(it.u) + '"><div class="ex-title"><h3><span class="ex-code">' + (i + 1) + "</span>" + esc(name) + '</h3><button type="button" class="icon-btn" data-act="librerm" data-id="' + esc(id) + '" data-u="' + esc(it.u) + '" aria-label="Retirer ' + esc(name) + ' de la séance">' + ICON_X + "</button></div>";
+  var h = '<div class="ex" id="ex-' + esc(it.u) + '"><div class="ex-title"><h3><span class="ex-code">' + (plus ? "+" : i + 1) + "</span>" + esc(name) + "</h3>" + (plus ? '<button type="button" class="linkbtn" data-act="exopen" data-k="' + esc(id + "|" + it.u) + '" aria-expanded="true">Replier</button>' : "") + '<button type="button" class="icon-btn" data-act="librerm" data-id="' + esc(id) + '" data-u="' + esc(it.u) + '" aria-label="Retirer ' + esc(name) + ' de la séance">' + ICON_X + "</button></div>";
   if (it.k === "autre") h += '<label class="field"><span>Nom de l\'exercice</span>' + inp("seances", id, "liste." + i + ".nom", it.nom, 'placeholder="ex. Rotation externe à l\'élastique"') + "</label>" +
     '<div class="scale"><div class="scale-q"><span>Muscle travaillé</span></div>' + seg("seances", id, "liste." + i + ".mu", MUSCLES.map(function (m) { return { v: m[0], l: m[1] }; }), it.mu) + "</div>" +
     '<p class="small muted">Noté dans le journal et le résumé pour Claude, et compté dans le volume du muscle choisi. Pas de courbe de force pour cet exercice.</p>';
+  if (plus) h += plusConseil(date, it);
   var last = it.k === "autre" ? (it.nom ? lastAutre(it.nom, date) : null) : c ? lastCat(catK(it.k), date) : null;
   h += '<p class="advice">' + (last ? "Dernière fois : " + esc(perfText(c, last.best)) + ' <span class="muted">(' + esc(fmtShort(last.date)) + (last.salle ? ", à la salle" : "") + ")</span>"
     : time ? "Première fois : note la durée tenue et la marge qu'il te restait." : "Première fois sur cet exercice : choisis une charge qui laisse 2 répétitions en réserve.") + "</p>";
@@ -1551,8 +1557,11 @@ function setRemp(id, exId, k) {
   setPath(doc, "remp." + exId, rp); persist(); render();
 }
 function libreMenu(id) {
-  var date = id.slice(0, id.lastIndexOf("_")), s = D.seances[id], present = {};
-  if (!s) return;
+  var us = id.lastIndexOf("_"), date = id.slice(0, us), s = D.seances[id] || seance(date, id.slice(us + 1), true), present = {};
+  if (s.type !== LIBRE) {
+    var df = s.plan || sessionDef(s.type) || defOf(s); if (df) (df.ex || []).forEach(function (e) { var k = exCat(e); if (k) present[k] = "au programme"; });
+    keysOf(s.remp).forEach(function (x) { var k = rempCat(s.remp[x]); if (k) present[catK(k)] = "dans la séance"; });
+  }
   (s.liste || []).forEach(function (it) { if (CAT[it.k]) present[catK(it.k)] = "dans la séance"; });
   function add(k, nom) { libreAddItem(id, k, nom); }
   exMenu({ title: "Ajouter un exercice", date: date, present: present, presentOff: true, recent: true, free: true, freeLabel: "Pas de courbe de force",
@@ -1563,6 +1572,7 @@ function libreAddItem(id, k, nom) {
   if (!doc.liste) doc.liste = [];
   doc.nU = (doc.nU || 0) + 1;
   var u = "lx" + doc.nU, it = { u: u, k: k };
+  if (doc.type !== LIBRE) { S.exOpen = S.exOpen || {}; S.exOpen[id + "|" + u] = true; }
   if (k === "autre" && nom) it.nom = nom;
   doc.liste.push(it); deplierLibre(); persist(); render();
   var el = document.getElementById("ex-" + u);
@@ -2448,6 +2458,7 @@ function logItem(s) {
   if (s.intensite) chips.push('<span class="state">' + esc(s.intensite.toLowerCase()) + "</span>");
   if (s.smod && s.smod.statut) chips.push('<span class="state ' + (s.smod.statut === "saute" ? "warn" : "alt") + '">' + esc(smodText(s)) + "</span>");
   if (s.arret && s.arret.motif) chips.push('<span class="state warn">arrêtée, ' + esc(motifLabel(MOTIFS_ARRET, s.arret.motif)) + "</span>");
+  var npl = plusListe(s).filter(function (it) { return rowsN(s.sets && s.sets[it.u]); }).length; if (npl) chips.push('<span class="state alt">' + npl + " exercice" + (npl > 1 ? "s" : "") + " en plus</span>");
   if (s.mods && keysOf(s.mods).length) chips.push('<span class="state alt">' + keysOf(s.mods).length + " exercice" + (keysOf(s.mods).length > 1 ? "s" : "") + " changé" + (keysOf(s.mods).length > 1 ? "s" : "") + "</span>");
   var pains = b.douleurs ? keysOf(b.douleurs).filter(function (k) { return b.douleurs[k]; }) : [];
   return '<button type="button" class="log-item linkless" data-act="goto" data-date="' + s.date + '"><div class="row"><b>' + esc(fmtShort(s.date)) + ", " + esc(isLib ? "Séance libre" : isC ? cardioTitle(s) : s.plan ? s.plan.short : def ? def.short || def.name : s.type) + '</b><span class="row">' + chips.join("") + "</span></div>" +
@@ -2473,15 +2484,15 @@ function addVol(v, mu, gr, n) {
   if (gr && v.g[gr] !== undefined) v.g[gr] += n;
 }
 function seanceVol(s, v) {
-  if (s.type === LIBRE) {
+  if (s.liste) {
     (s.liste || []).forEach(function (it) {
       var c = CAT[it.k], rows = s.sets && s.sets[it.u];
       if (!rows) return;
       if (it.k === "autre") { if (it.mu && MUSCLE_GROUPE[it.mu]) { var o = {}; o[it.mu] = 1; addVol(v, o, MUSCLE_GROUPE[it.mu], volRows(rows, false)); } return; }
       if (c && c.mu) addVol(v, c.mu, c.gr, volRows(rows, c.time));
     });
-    return;
   }
+  if (s.type === LIBRE) return;
   keysOf(s.sets).forEach(function (exId) { var e = progEx(s, exId); if (e && e.mu) addVol(v, e.mu, e.gr, volRows(s.sets[exId], false)); });
   keysOf(s.remp).forEach(function (exId) {
     var r = s.remp[exId], e = progEx(s, exId), rc = CAT[rempCat(r)] || null;
@@ -2589,11 +2600,8 @@ function curveIndex() {
   }
   valuesOf(D.seances).forEach(function (s) {
     if ((!s.sets && !s.remp) || !forceOk(s)) return;
-    if (s.type === LIBRE) {
-      if (!s.sets) return;
-      (s.liste || []).forEach(function (it) { var c = CAT[it.k]; if (c && !c.time && s.sets[it.u]) add("cat:" + c.k, c.n, CAT_ORDER[c.k], c.bw, c.bwf, s, rowsOk(s.sets[it.u]), true); });
-      return;
-    }
+    if (s.sets) (s.liste || []).forEach(function (it) { var c = CAT[it.k]; if (c && !c.time && s.sets[it.u]) add("cat:" + c.k, c.n, CAT_ORDER[c.k], c.bw, c.bwf, s, rowsOk(s.sets[it.u]), s.type === LIBRE ? true : "plus"); });
+    if (s.type === LIBRE) return;
     keysOf(s.remp).forEach(function (exId) { var r = s.remp[exId], rk = rempCat(r), c = CAT[rk]; if (c && !c.time && r.sets) add("cat:" + rk, c.n, CAT_ORDER[rk], c.bw, c.bwf, s, rowsOk(r.sets), false); });
     keysOf(s.sets).forEach(function (exId) {
       var e = progEx(s, exId); if (!e) return;
@@ -2667,8 +2675,8 @@ function forceSheet() {
   if (!sel.length) h += '<p class="small muted">Aucun exercice affiché pour l\'instant.</p>';
   else if (!series.some(function (s) { return s.pts.length; })) h += '<p class="small muted">Pas encore de séance notée sur ces exercices.</p>';
   else {
-    h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true, inf: function (p, i) { var q = s.raw[i]; return [s.name, fmt(q.y) + " kg", signed((q.y / s.raw[0].y - 1) * 100, 1) + " %", fmtShort(q.x) + " · " + q.ser + (q.hollow ? " · séance libre" : "")]; } }; }), mode === "pct" ? { unit: "%", ref: [{ y: 0, label: "départ" }], tick: function (v) { return signed(v, 0) + "\u00a0%"; } } : { unit: "kg" });
-    if (series.some(function (s) { return s.pts.some(function (p) { return p.hollow; }); })) h += '<div class="legend"><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>à la salle</span><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>séance libre</span></div>';
+    h += chart(series.map(function (s) { return { pts: s.pts, cls: s.cls, dots: true, line: true, inf: function (p, i) { var q = s.raw[i]; return [s.name, fmt(q.y) + " kg", signed((q.y / s.raw[0].y - 1) * 100, 1) + " %", fmtShort(q.x) + " · " + q.ser + (q.hollow ? q.hollow === "plus" ? " · en plus" : " · séance libre" : "")]; } }; }), mode === "pct" ? { unit: "%", ref: [{ y: 0, label: "départ" }], tick: function (v) { return signed(v, 0) + "\u00a0%"; } } : { unit: "kg" });
+    if (series.some(function (s) { return s.pts.some(function (p) { return p.hollow; }); })) h += '<div class="legend"><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>à la salle</span><span class="mk"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>' + (series.some(function (s) { return s.pts.some(function (p) { return p.hollow === "plus"; }); }) ? "séance libre ou exercice en plus, souvent fait fatigué" : "séance libre") + '</span></div>';
   }
   h += courbeLignes(idx, sel);
   return h + '<p class="tiny muted">Calcul : charge × (1 + (reps + RIR) ÷ 30), meilleure série de chaque séance. Pour les tractions et les dips, le poids de corps est compris (les deux tiers pour les pompes). En %, chaque courbe part de ta première séance sur l\'exercice. Les exercices au temps et les «\u00a0autres exercices\u00a0» ne sont pas suivis ici.</p></section>';
@@ -4260,6 +4268,7 @@ function dayActual(date) {
     var w = s.semaine || (P && inBlock(date) ? weekOf(date) : 1), d = s.plan ? { kind: "muscu", ex: s.plan.ex.map(function (x) { return { mu: x.mu, cat: x.cat, sets: [] }; }) } : sessionDef(s.type);
     var p = profDef(s.type, d || defOf(s), w); p.name = shortName(s.type);
     if (p.sport && stypeEffect(s) === "hard") p.cdur = true;
+    if (plusN(s)) { var zp = zonesOf(((s.plan || d || {}).ex || []).map(function (x) { return { mu: (CAT[exCat(x)] || {}).mu || x.mu, n: rowsN(s.sets && s.sets[x.id]) || 1 }; }).concat(plusListe(s).map(function (it) { return { mu: plusMu(it), n: rowsN(s.sets && s.sets[it.u]) }; }).filter(function (x) { return x.n; }))); p.haut = p.haut || zp.haut; p.bas = p.bas || zp.bas; }
     add(p);
   });
   if (a) { a.facile = !nDur; a.repos = !nDur && !nZ2; }
@@ -4284,7 +4293,7 @@ function reportJour(date, t, par) {
 }
 function doneTypes(date) {
   var out = [];
-  valuesOf(D.seances).forEach(function (s) { if (s.date === date && P && P.sessions[s.type] && (hasData(s) && !(s.smod && s.smod.statut === "saute")) && !(s.smod && s.smod.statut === "remplace")) out.push(s.type); });
+  valuesOf(D.seances).forEach(function (s) { if (s.date === date && P && P.sessions[s.type] && (hasData(s) && !(s.smod && s.smod.statut === "saute")) && !(s.smod && s.smod.statut === "remplace") && !plusSeul(s)) out.push(s.type); });
   if (P) keysOf(P.sessions).forEach(function (t) { if (replacedDone(date, t) && out.indexOf(t) < 0) out.push(t); });
   return out;
 }
@@ -4779,12 +4788,43 @@ function smodPretDialog(date, onPick) {
   }, true);
 }
 /* ================= « Changer » : une seule entrée pour tout ce qui modifie la séance prévue ================= */
+/* ---------- Exercices ajoutés à une séance du programme ----------
+   Même format que la séance libre : s.liste = [{ u: "lx1", k: exercice }], séries dans s.sets.lx1. Le programme ne change pas. */
+function plusListe(s) { return s && s.type !== LIBRE && s.liste ? s.liste : []; }
+function plusN(s) { var n = 0; plusListe(s).forEach(function (it) { n += rowsN(s.sets && s.sets[it.u]); }); return n; }
+/* Seul un exercice « en plus » est noté : la séance prévue n'est pas faite */
+function plusSeul(s) { return plusN(s) > 0 && plusN(s) === chgCount(s); }
+function plusMu(it) { var c = CAT[it.k], o = {}; if (c) return c.mu || {}; if (it.mu) o[it.mu] = 1; return o; }
+function plusBloc(s, id, date) {
+  return plusListe(s).map(function (it, i) {
+    var k = id + "|" + it.u, rows = (s.sets && s.sets[it.u]) || {}, n = rowsN(rows);
+    if (S.exOpen && S.exOpen[k]) return libreEx(s, id, it, i, date, true);
+    var rirs = valuesOf(rows).map(function (x) { return toNum(x && x.rir); }).filter(function (x) { return x !== null; });
+    return '<div class="ex ex-closed" id="ex-' + esc(it.u) + '"><button type="button" class="ex-sum" data-act="exopen" data-k="' + esc(k) + '" aria-expanded="false"><span class="ex-code">+</span>' + (CAT[it.k] ? pictoSvg(catK(it.k)) : "<span></span>") + '<span class="grow"><b>' + esc(libreName(it)) + '</b><span class="tiny ex-plus">En plus</span><span class="small muted">' + esc(n ? rowsTxt(rows) + (rirs.length ? " · RIR " + rirs.map(function (x) { return fmt(x); }).join(", ") : "") : "À noter") + "</span></span>" + (n ? '<span class="tick" aria-hidden="true">✓</span>' : '<span class="btn small primary ex-go">Noter</span>') + "</button></div>";
+  }).join("") + '<div class="plus-row"><button type="button" class="btn outline wide" data-act="libreadd" data-id="' + esc(id) + '">+ Ajouter un exercice</button></div>';
+}
+/* Conseil : l'exercice ajouté aujourd'hui touche des muscles prévus demain */
+function plusConseil(date, it) {
+  if (!P || date !== todayStr()) return "";
+  var dem = addDays(date, 1), mu = plusMu(it), main = keysOf(mu).filter(function (k) { return mu[k] >= 1; }), bas = zonesOf([{ mu: mu, n: 1 }]).bas, w, txt = "";
+  if (!main.length || !inBlock(dem)) return "";
+  w = weekOf(dem);
+  (plannedFor(dem) || []).forEach(function (t) {
+    var d = sessionDef(t), p = profOf(t, w), com = []; if (!d || txt) return;
+    if (d.kind === "muscu") {
+      (d.ex || []).forEach(function (e) { if (!presc(e, w)) return; var m = (CAT[exCat(e)] || {}).mu || e.mu || {}; main.forEach(function (k) { if (m[k] >= 1 && com.indexOf(k) < 0) com.push(k); }); });
+      if (com.length) txt = "<b>Demain, " + esc(shortName(t)) + " travaille aussi : " + esc(com.map(function (k) { return muscleName(k).toLowerCase(); }).join(", ")) + ".</b> Ça fait moins de 48 h de récupération";
+    } else if (bas && (p.frac || p.sport)) txt = "<b>" + esc(shortName(t)) + " est prévu demain.</b> Tes jambes auront moins de 24 h de récupération";
+  });
+  return txt ? '<div class="note info">' + txt + " : fais peu de séries, sans aller à l'échec, ou garde cet exercice pour un autre jour.</div>" : "";
+}
 function sessCount(def, s, w) {
   if (!def || def.kind !== "muscu") return "";
   var items = s.plan ? s.plan.ex.map(function (x) { return { e: x, p: x.p }; }) : (def.ex || []).map(function (e) { return { e: e, p: presc(e, w) }; });
   var n = 0, ex = 0, done = 0;
   items.forEach(function (it) { if (!it.p || !it.p.sets) return; ex++; n += it.p.sets; done += rowsN(s.sets && s.sets[it.e.id]); var rp = s.remp && s.remp[it.e.id]; if (rp) done += rowsN(rp.sets); });
-  return done ? done + " série" + (done > 1 ? "s" : "") + " notée" + (done > 1 ? "s" : "") + " sur " + n : ex + " exercices · " + n + " séries";
+  var pl = plusN(s), pt = pl ? " · " + pl + " en plus" : "";
+  return (done ? done + " série" + (done > 1 ? "s" : "") + " notée" + (done > 1 ? "s" : "") + " sur " + n : ex + " exercices · " + n + " séries") + pt;
 }
 function sessBar(date, type, def, s, id, w) {
   if (s.smod && s.smod.statut) return "";
@@ -4924,6 +4964,7 @@ function chgItems(date, type, s) {
     var rp = s.remp && s.remp[e.id];
     if (rp && rowsN(rp.sets)) { var rk = rempCat(rp); out.push({ k: rk, nom: rk && CAT[rk] ? CAT[rk].n : rp.nom || e.name, mu: (rk && CAT[rk] ? CAT[rk].mu : null) || e.mu || null, rows: rp.sets, cible: cible }); }
   });
+  plusListe(s).forEach(function (it) { var rows = s.sets && s.sets[it.u]; if (rowsN(rows)) out.push({ k: CAT[it.k] ? catK(it.k) : null, nom: libreName(it), mu: plusMu(it), rows: rows, cible: "" }); });
   return out;
 }
 function chgCount(s) {
@@ -5048,6 +5089,7 @@ function chgApply(date, type, T, garde, o) {
   var s = seance(date, type), id = seanceId(date, type), items = chgItems(date, type, s), c = { t: T, garde: garde, avant: {}, n: 0, u: [], copies: [], inT: [], inL: [] };
   items.forEach(function (it) { c.n += rowsN(it.rows); });
   keysOf(s).forEach(function (k) { if (NOT_DATA.indexOf(k) < 0 && k !== "smod") { c.avant[k] = JSON.parse(JSON.stringify(s[k])); delete s[k]; } });
+  if (s.liste) { c.avant.liste = JSON.parse(JSON.stringify(s.liste)); c.avant.nU = s.nU; delete s.liste; delete s.nU; }
   var L = libreOf(date);
   function libre() {
     if (!L) { L = seance(date, LIBRE, true); L.libre = true; L.lieu = "club"; L.liste = []; L.nU = 0; c.libNew = true; }
@@ -5133,13 +5175,13 @@ function summarize(s) {
   if (cNew) { var cs = cardioSummary(s, ci); if (cs) parts.push(cs); }
   if (s.lim) parts.push("charges limitées (matériel de la maison), pas représentative de la force");
   var r = readiness(ckVals(s)), cv = ckVals(s); if (r) parts.push("forme " + fmt(r.avg, 1) + "/5 (" + CHECK.map(function (q) { return q.k + " " + cv[q.k]; }).join(", ") + ")");
-  if (isLib) (s.liste || []).forEach(function (it) {
+  (s.liste || []).forEach(function (it) {
     var c = CAT[it.k], rows = valuesOf((s.sets && s.sets[it.u]) || {}).filter(function (x) { return x && (toNum(x.c) !== null || toNum(x.r) || toNum(x.t)); });
     if (!rows.length) return;
     var nm = libreName(it) + (it.k === "autre" ? " (hors liste" + (it.mu ? ", " + muscleName(it.mu).toLowerCase() : "") + ")" : c && c.per ? " (kg par haltère)" : c && c.bw ? " (lest)" : "");
-    parts.push(nm + " : " + rows.map(function (x) { return c && c.time ? (toNum(x.c) ? "+" + x.c + " kg " : "") + (x.t || "?") + " s, marge " + (x.m !== undefined ? x.m : "?") + " s" : (x.c !== undefined ? x.c : "?") + "×" + (x.r || "?") + "@" + (x.rir !== undefined ? x.rir : "?"); }).join(", "));
+    parts.push((isLib ? "" : "en plus, ") + nm + " : " + rows.map(function (x) { return c && c.time ? (toNum(x.c) ? "+" + x.c + " kg " : "") + (x.t || "?") + " s, marge " + (x.m !== undefined ? x.m : "?") + " s" : (x.c !== undefined ? x.c : "?") + "×" + (x.r || "?") + "@" + (x.rir !== undefined ? x.rir : "?"); }).join(", "));
   });
-  if (!isLib) keysOf(s.sets).forEach(function (k) { var rows = valuesOf(s.sets[k]).filter(function (x) { return toNum(x.c) !== null || toNum(x.r); }); if (rows.length) parts.push(k + " : " + rows.map(function (x) { return (x.c !== undefined ? x.c : "?") + "×" + (x.r || "?") + "@" + (x.rir !== undefined ? x.rir : "?"); }).join(", ")); });
+  if (!isLib) keysOf(s.sets).forEach(function (k) { if (plusListe(s).some(function (it) { return it.u === k; })) return; var rows = valuesOf(s.sets[k]).filter(function (x) { return toNum(x.c) !== null || toNum(x.r); }); if (rows.length) parts.push(k + " : " + rows.map(function (x) { return (x.c !== undefined ? x.c : "?") + "×" + (x.r || "?") + "@" + (x.rir !== undefined ? x.rir : "?"); }).join(", ")); });
   keysOf(s.mods).forEach(function (k) {
     var m = s.mods[k], rp = s.remp && s.remp[k], t = k + (m.statut === "saute" ? " sauté" : " remplacé" + (rp && rp.nom ? " par " + rp.nom : ""));
     if (m.motif) t += " (" + motifLabel(MOTIFS_EX, m.motif) + (m.zone ? " : " + keysOf(m.zone).map(labelZone).join("/") : "") + (m.precision ? ", " + m.precision : "") + ")";
