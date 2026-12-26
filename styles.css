@@ -712,3 +712,39 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .cg-w { color: var(--caution); }
 .ex-plus { color: var(--plate); font-weight: 600; }
 .plus-row { padding-top: 4px; }
+
+/* Étirements et mobilité */
+.sou-s button { flex: 1 1 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; font-size: 15px; }
+.sou-ap { display: grid; gap: 8px; } .sou-ap p { margin: 0; }
+.sou-pics { display: flex; gap: 8px; }
+.sou-i { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 12px; background: var(--chalk); }
+.sou-pics .sou-i { flex: 0 1 64px; min-width: 0; height: auto; aspect-ratio: 1; }
+.sou-1 { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: var(--chalk); }
+.sou-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sou-2 figure { margin: 0; position: relative; }
+.sou-2 img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: var(--chalk); }
+.sou-2 figcaption { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--plate); color: var(--on-plate); display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.sou-l { border-top: 1px solid var(--rule); }
+.sou-e { border-bottom: 1px solid var(--rule); }
+.sou-r { display: grid; grid-template-columns: 1fr 44px; align-items: center; }
+.sou-o { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 10px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sou-o b { display: block; font-weight: 650; line-height: 1.25; } .sou-o .small { display: block; margin-top: 2px; }
+.sou-v { height: 56px; border: 0; padding: 0; background: none; display: grid; place-items: center end; cursor: pointer; }
+.sou-v i { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--rule); box-sizing: border-box; display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--ok); }
+.sou-v[aria-checked="true"] i { background: var(--ok-soft); border-color: var(--ok-soft); }
+.sou-d { padding: 0 0 14px; display: grid; gap: 8px; } .sou-d p { margin: 0; }
+.sou-g { display: grid; gap: 12px; } .sou-g p { margin: 0; } .sou-g h2:focus { outline: none; }
+.sou-g .sou-1 { width: min(100%, 34vh); margin: 0 auto; }
+.sou-b { display: flex; gap: 5px; } .sou-b i { flex: 1; height: 5px; border-radius: 3px; background: var(--rule); } .sou-b .f { background: var(--ok); } .sou-b .c { background: var(--plate); }
+.sou-t { display: grid; place-items: center; } .sou-t > * { grid-area: 1 / 1; } .sou-t div { display: grid; text-align: center; }
+.sou-t b { font-size: 46px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; } .sou-t span { font-size: 14px; color: var(--steel); }
+.sou-t circle { fill: none; stroke-width: 12; stroke: var(--rule); } .sou-t .a { stroke: var(--plate); stroke-linecap: round; } .sou-t.prep .a { stroke: var(--steel); }
+.sou-c { text-align: center; }
+.sou-son { font-size: 14px; }
+.sou-z { justify-items: center; text-align: center; padding: 18px 0 4px; }
+.sou-ok { width: 64px; height: 64px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; font-size: 32px; font-weight: 700; }
+.sou-w { display: block; font-size: 14px; color: var(--steel); font-weight: 400; }
+@media (max-height: 760px) {
+  .sou-g { gap: 8px; } .sou-g .sou-1 { width: min(100%, 25vh); } .sou-g .sou-2 { width: min(100%, 46vh); margin: 0 auto; }
+  .sou-t svg { width: 104px; height: 104px; } .sou-t b { font-size: 34px; } .sou-t span { font-size: 12px; } .sou-g p { font-size: 15px; line-height: 1.4; }
+}
