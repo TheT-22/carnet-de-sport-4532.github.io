@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.31.0";
+var APP_VERSION = "1.32.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -513,6 +513,7 @@ function sessionLabel(s) { if (s.type === LIBRE) return "Séance libre"; if (isC
 
 function plannedFor(date) {
   var auto = autoOn() && inBlock(date), base = auto ? autoPlanned(date) : plannedBase(date); if (base === null) return null;
+  if (!auto && P && inBlock(date)) base = avRetire(date, base);
   if (!auto && P && inBlock(date) && date >= todayStr()) {
     base = base.filter(function (t) { return !doneAhead(date, t); });
     var pjf = date === todayStr() ? plj(date) : {}; if (pjf.choix && pjf.choix !== "REPOS" && P.sessions[pjf.choix] && base.indexOf(pjf.choix) < 0) base.push(pjf.choix);
@@ -548,7 +549,7 @@ function plannedBase(date) {
   if (date === P.debut && P.sessions.MENSU && !P.cree) out.unshift("MENSU");
   return out;
 }
-var NOT_DATA = ["date", "type", "semaine", "programme", "checkin", "ajoutee", "maj", "libre", "lieu", "remplace", "liste", "nU", "cardio", "sport", "ctype", "fmt", "velMes", "nSer", "nRep", "legacy", "fplan", "ftexte", "fsport", "fctype", "fspec", "adapte", "alerteA", "pour", "avanceDe", "garderSeries", "modele", "chg", "stype", "change", "zr", "compte", "lim"];
+var NOT_DATA = ["date", "type", "semaine", "programme", "checkin", "ajoutee", "avSem", "maj", "libre", "lieu", "remplace", "liste", "nU", "cardio", "sport", "ctype", "fmt", "velMes", "nSer", "nRep", "legacy", "fplan", "ftexte", "fsport", "fctype", "fspec", "adapte", "alerteA", "pour", "avanceDe", "garderSeries", "modele", "chg", "stype", "change", "zr", "compte", "lim"];
 function hasData(s) {
   if (!s) return false;
   return keysOf(s).some(function (k) { if (k === "smod") return !!(s.smod && s.smod.statut); return NOT_DATA.indexOf(k) < 0 && hasVal(s[k]); });
@@ -1228,7 +1229,7 @@ function addAct(v) {
 function sessionSheet(date, type, w) {
   var s = seance(date, type) || {}, id = seanceId(date, type), st, other = !!(s.programme && (!P || s.programme !== P.id) && hasData(s));
   var def = (other && defOf(s)) || sessionDef(type) || defOf(s);
-  if (other) w = s.semaine || w;
+  if (other || s.avSem) w = s.semaine || w;
   else if (isCompType(type)) w = weekOfProg(compProg(), date);
   if (def && def.kind === "course" && def.custom && def.plan && def.plan[w - 1] && def.plan[w - 1].lab && !s.plan) def = Object.assign({}, def, { name: def.plan[w - 1].lab });
   var smk = smodKind(date, type, def, s), ld = def.kind === "muscu" && !s.plan && !hasData(s) && !s.garderSeries && lendemainDur(date);
@@ -1236,8 +1237,14 @@ function sessionSheet(date, type, w) {
   else if (s.arret && s.arret.motif) st = '<span class="state warn">Terminée plus tôt</span>';
   else st = hasData(s) ? '<span class="state done">Notée</span>' : ld ? '<span class="state alt">Adaptée</span>' : s.adapte && s.adapte.repos ? '<span class="state alt">Repos</span>' : s.adapte ? '<span class="state alt">Adaptée</span>' : '<span class="state">À faire</span>';
   var h = '<section class="sheet" id="sess-' + esc(id) + '"><div class="sheet-head"><h2>' + esc(s.plan ? s.plan.name : other || !sessionDef(type) || def.custom ? def.name || type : sessionName(type, date)) + "</h2>" + (def.kind === "repos" ? "" : st) + "</div>";
+  if (s.avSem) h += '<div class="note info"><b>Avancée de la semaine ' + esc(s.semaine) + ".</b> Les charges sont celles de la semaine " + esc(s.semaine) + ".</div>";
   if (s.pour) h += '<p class="small muted">' + (s.avanceDe ? "Avancée du " + esc(fmtLong(s.avanceDe)) + ", à la place de « " : "À la place de « ") + esc(shortName(s.pour)) + " ».</p>";
   if (s.change && s.smod && s.smod.statut) { CK = null; return h + chgNote(date, type, s, id) + "</section>"; }
+  if (s.ajoutee && !s.pour && !s.avSem && !(s.smod && s.smod.statut)) {
+    var dj = P && inBlock(date) && weekOf(date) < P.semaines && valuesOf(D.seances).filter(function (x) { return x.type === type && x.date < date && x.date >= mondayOfDate(date) && realData(x) && !x.avSem; })[0];
+    if (dj && !avDe(weekOf(date) + 1).some(function (x) { return x.type === type; })) h += '<div class="note info stack"><p><b>' + esc(shortName(type)) + " est déjà faite " + esc(JOURS_L[dow(dj.date)]) + ".</b> Est-ce celle de la semaine " + (weekOf(date) + 1) + ', en avance ?</p><div><button type="button" class="btn small primary" data-act="avmarque" data-id="' + esc(id) + '">Oui, l\'avancer</button></div></div>';
+  }
+  if (s.ajoutee && !s.pour && !(s.smod && s.smod.statut)) h += '<div><button type="button" class="linkbtn danger" data-act="seancedel" data-id="' + esc(id) + '">Supprimer cette séance</button></div>';
   h += sessBar(date, type, def, s, id, w);
   var smOpen = smk && s.smod && s.smod.statut;
   CK = smk ? { kind: def.kind, name: def.name, id: id, smod: !smOpen && !hasData(s) } : null;
@@ -1530,7 +1537,7 @@ function libreSheet(date) {
   if (s.arret && s.arret.motif) st = '<span class="state warn">Terminée plus tôt</span>';
   else st = hasData(s) ? '<span class="state done">Notée</span>' : s.lieu === "club" ? '<span class="state">À faire</span>' : '<span class="state alt">Hors salle</span>';
   var h = '<section class="sheet" id="libre"><div class="sheet-head"><div class="titled"><h2>Séance libre</h2><span class="small muted">' + esc(libreSub(s)) + "</span></div>" + st + "</div>";
-  h += '<div><button type="button" class="linkbtn" data-act="libreedit">Modifier le lieu ou la séance remplacée</button></div>';
+  h += '<div><button type="button" class="linkbtn" data-act="libreedit">Modifier</button> <button type="button" class="linkbtn danger av-del" data-act="seancedel" data-id="' + esc(id) + '">Supprimer</button></div>';
   valuesOf(D.seances).forEach(function (o) { if (o.date === date && o.change && o.change.t === LIBRE) h += chgNote(date, o.type, o, seanceId(date, o.type)); });
   if (s.remplace && s.zr) h += libreCompteNote(date, s);
   h += limBox(s, id, false);
@@ -2427,7 +2434,9 @@ function viewSemaine() {
   var sw = sleepWeek(mon);
   sheet += '<div class="kpis two"><div class="kpi"><b>' + fmt(cur, 2) + '</b><span>poids moyen (kg)</span></div><div class="kpi"><b>' + (cur && prev ? (cur - prev >= 0 ? "+" : "") + fmt(cur - prev, 2) : "–") + "</b><span>" + esc(blk && P.poidsCibleTexte || "écart avec la semaine d'avant") + '</span></div><div class="kpi"><b>' + fmtHours(sw.avg) + "</b><span>sommeil moyen" + (sw.n ? ", " + sw.n + " nuit" + (sw.n > 1 ? "s" : "") : "") + '</span></div><div class="kpi"><b>' + countDone(mon, sun) + "</b><span>séances notées</span></div></div>";
   if (sports.length) sheet += '<p class="small muted">Intensité des séances de ' + esc((P && P.sessions.SAMBO && P.sessions.SAMBO.name || "sport").toLowerCase()) + " : " + esc(sports.map(function (s) { return s.intensite.toLowerCase(); }).join(", ")) + ".</p>";
-  h += sheet + '</div><div class="sheet"><div class="weeklist">';
+  h += sheet + '</div><div class="sheet">';
+  if (blk) avDe(w).filter(function (s) { return hasData(s); }).forEach(function (s) { h += '<div class="note info"><b>' + esc(shortName(s.type)) + "</b> déjà faite " + esc(fmtLong(s.date)) + ", en avance.</div>"; });
+  h += '<div class="weeklist">';
   for (var i = 0; i < 7; i++) {
     var d = addDays(mon, i), label, done = dayDone(d);
     if (inBlock(d)) {
@@ -4539,9 +4548,10 @@ function weekPlan(mon, nf) {
   var pool = items.map(function (x) { return x; }), cardioCompte = false;
   /* séances abandonnées pour la semaine */
   valuesOf(D.seances).forEach(function (s) { if (days.indexOf(s.date) >= 0 && s.smod && s.smod.statut && s.smod.suite === "abandon") for (var k = 0; k < pool.length; k++) if (pool[k].t === s.type) { pool.splice(k, 1); return; } });
+  avDe(w).forEach(function (s) { for (var k = 0; k < pool.length; k++) if (pool[k].t === s.type) { pool.splice(k, 1); return; } });
   days.forEach(function (d) {
     if (d > today) return;
-    doneTypes(d).forEach(function (t) { for (var k = 0; k < pool.length; k++) if (pool[k].t === t) { done.push({ t: t, date: d }); pool.splice(k, 1); return; } });
+    doneTypes(d).filter(function (t) { var x = seance(d, t); return !(x && x.avSem); }).forEach(function (t) { for (var k = 0; k < pool.length; k++) if (pool[k].t === t) { done.push({ t: t, date: d }); pool.splice(k, 1); return; } });
     /* une activité cardio notée hors programme compte pour la séance de course du programme qui lui correspond */
     cardioOf(d).forEach(function (c) { if (!realData(c)) return; for (var k = 0; k < pool.length; k++) { var df = P.sessions[pool[k].t]; if (df && df.kind === "course" && cardioFits(c, pool[k].t, w)) { if (d === today) cardioCompte = true; done.push({ t: pool[k].t, date: d }); pool.splice(k, 1); return; } } });
   });
@@ -4701,7 +4711,7 @@ function autoTodayNote(date, types) {
     var flexT = flexTypes()[0], isFlex = t === flexT, why = isFlex ? "" : whyToday(date, t);
     var label = pj.choix ? "Choisie par toi" + (pj.force ? ", malgré le conseil" : "") : (!isFlex && flexAsk(date) && !pj.sambo ? "Proposée si pas de " + esc((P.sessions[flexT] || {}).name || "sport").toLowerCase() : "Proposée aujourd'hui");
     h += '<div class="note info stack"><p><b>' + esc(shortName(t)) + " : " + label + ".</b>" + (why ? " Pourquoi : " + esc(why) : "") + '</p><div>' + (pj.choix ? ' <button type="button" class="linkbtn" data-act="autreraz">Revenir à la proposition</button>' : "") + "</div></div>";
-  } else if (!t && !doneTypes(date).length && !dayActual(date) && !writtenOff(date).length) {
+  } else if (!t && !avDe(wp.w + 1).some(function (s) { return s.date === date; }) && !doneTypes(date).length && !dayActual(date) && !writtenOff(date).length) {
     h += '<div class="note ok stack"><p><b>' + (flexUnknown(date) ? "Si pas de " + esc(P.sessions[flexTypes()[0]].name.toLowerCase()) + " ce soir : repos conseillé." : "Repos conseillé aujourd\'hui.") + "</b> " + (pj.choix === "REPOS" ? "Tu l'as choisi." : "C'est ce qui laisse le plus de place aux séances qui restent, en respectant la récupération.") + '</p><div><button type="button" class="linkbtn" data-act="autreseance">Choisir une séance quand même</button></div></div>';
   }
   if (wp.left.length) {
@@ -4743,6 +4753,29 @@ function evalSeance(date, t, wp) {
   if (fl && t !== fl && (p.bas || p.frac) && di < 6 && flexOf(fl).jours.indexOf(nx) >= 0 && wp.pool.some(function (x) { return x.t === fl; })) return { st: "warn", why: "veille d'un jour où tu pourrais aller au " + P.sessions[fl].name.toLowerCase() };
   return { st: t === wp.asg[di] ? "ok" : "maybe", why: "" };
 }
+/* Séances avancées d'une semaine sur l'autre : elles gardent les charges de leur semaine et n'y sont plus proposées */
+/* une séance avancée mais jamais notée, sautée ou remplacée revient à sa semaine */
+function avDe(w) { return !P ? [] : valuesOf(D.seances).filter(function (s) { return s.avSem && s.programme === P.id && s.semaine === w && s.date < mondayOf(w) && P.sessions[s.type] && !(s.smod && s.smod.statut) && (hasData(s) || s.date >= todayStr()); }); }
+/* jours fixes : la première place de la semaine est libérée */
+function avRetire(date, base) {
+  var n = {}; avDe(weekOf(date)).forEach(function (s) { n[s.type] = (n[s.type] || 0) + 1; });
+  return !keysOf(n).length ? base : base.filter(function (t) { if (!n[t]) return true; var k = 0; for (var d = mondayOfDate(date); d < date; d = addDays(d, 1)) if ((plannedBase(d) || []).indexOf(t) >= 0) k++; return k >= n[t]; });
+}
+function avPossibles(date, wp) {
+  var w = wp.w + 1; if (w > P.semaines) return [];
+  var pris = avDe(w).map(function (s) { return s.type; });
+  return uniqT(weekItems(w)).filter(function (t) { return P.sessions[t].kind !== "sport" && pris.indexOf(t) < 0 && !wp.pool.some(function (x) { return x.t === t; }) && !seance(date, t); });
+}
+function avDialog(date, t, why) {
+  var w = weekOf(date) + 1, id = seanceId(date, t), pris = avDe(w).map(function (s) { return s.type; }).concat(t), n = {};
+  weekItems(w).forEach(function (x) { var k = pris.indexOf(x.t); if (k >= 0) { pris.splice(k, 1); return; } n[x.t] = (n[x.t] || 0) + 1; });
+  var reste = keysOf(n).map(function (x) { return (n[x] > 1 ? n[x] + " × " : "") + shortName(x); }).join(", ");
+  openSheet('<h2 id="dlg-t">Avancer ' + esc(shortName(t)) + ' ?</h2><p class="small">Tu fais aujourd\'hui la séance de la <b>semaine ' + w + "</b>, avec ses charges. Elle ne sera plus proposée la semaine prochaine.</p>" + (why ? '<div class="note warn">Déconseillée aujourd\'hui : ' + esc(why) + ".</div>" : "") +
+    '<p class="small"><b>Il te restera en semaine ' + w + " :</b> " + esc(reste || "rien") + '.</p><div class="row"><button type="button" class="btn primary grow" data-sh="ok">Avancer</button><button type="button" class="btn quiet" data-sh="cancel">Annuler</button></div>', function (b, close) {
+    close(); if (b.dataset.sh !== "ok") return;
+    var s = seance(date, t, true); s.semaine = w; s.avSem = 1; s.ajoutee = true; persist(); render(); voirBloc("sess-" + id);
+  }, true);
+}
 function autreSheet(date) {
   var wp = weekPlan(mondayOfDate(date)), di = dow(date), cur = wp.asg[di], rows = [];
   var cand = uniqT(wp.pool).filter(function (t) { return !(P.sessions[t].kind === "sport"); });
@@ -4750,11 +4783,14 @@ function autreSheet(date) {
   var h = '<h2 id="dlg-t">Choisir une autre séance</h2><div class="pick-list">';
   rows.forEach(function (r) { h += '<button type="button" class="pick ' + r.st + '" data-sh="pick" data-t="' + esc(r.t) + '" data-st="' + r.st + '" data-why="' + esc(r.why) + '"><span><b>' + esc(sessionDef(r.t).name) + '</b><span class="small">' + esc(r.st === "ok" ? "Conseillée aujourd'hui." : r.st === "maybe" ? "Possible aujourd'hui." : "Déconseillée aujourd'hui : " + r.why + ".") + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; });
   h += '<button type="button" class="pick" data-sh="pick" data-t="REPOS" data-st="maybe"><span><b>Repos</b><span class="small">' + (cur ? "Possible : la séance proposée sera replacée plus tard si elle rentre." : "Conseillé aujourd'hui.") + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
-  wp.done.forEach(function (x) { h += '<div class="pick off"><span><b>' + esc(sessionDef(x.t).name) + '</b><span class="small">Déjà faite ' + esc(JOURS_L[dow(x.date)]) + ".</span></span></div>"; });
+  var av = avPossibles(date, wp);
+  if (av.length) h += '<p class="av-h">Avancer de la semaine ' + (wp.w + 1) + "</p>" + av.map(function (t) { var e = evalSeance(date, t, wp), f = wp.done.filter(function (x) { return x.t === t; })[0]; return '<button type="button" class="pick ' + e.st + '" data-sh="av" data-t="' + esc(t) + '" data-why="' + esc(e.st === "warn" ? e.why : "") + '"><span><b>' + esc(sessionDef(t).name) + '</b><span class="small">' + (e.st === "warn" ? "Déconseillée aujourd'hui : " + esc(e.why) + "." : "Possible aujourd'hui." + (f ? " Dernière faite " + esc(JOURS_L[dow(f.date)]) + "." : "")) + '</span></span><span class="chev" aria-hidden="true">›</span></button>'; }).join("");
+  wp.done.filter(function (x) { return av.indexOf(x.t) < 0; }).forEach(function (x) { h += '<div class="pick off"><span><b>' + esc(sessionDef(x.t).name) + '</b><span class="small">Déjà faite ' + esc(JOURS_L[dow(x.date)]) + ".</span></span></div>"; });
   h += '</div><p class="tiny muted">Tu peux choisir une séance déconseillée : le carnet te dira pourquoi avant de l\'ouvrir.</p><div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>';
   openSheet(h, function (b, close) {
     if (b.dataset.sh === "cancel") { close(); return; }
     var t = b.dataset.t;
+    if (b.dataset.sh === "av") { close(); avDialog(date, t, b.dataset.why); return; }
     if (b.dataset.st === "warn") { close(); forcerDialog(date, t, b.dataset.why, cur); return; }
     close(); var pj = plj(date, true); pj.choix = t; delete pj.force; persist(); render(); window.scrollTo(0, 0);
   }, true);
@@ -5349,6 +5385,7 @@ function summarize(s) {
   var def = sessionDef(s.type), isLib = s.type === LIBRE, ci = cardioInfo(s), cNew = ci && !ci.legacy && !ci.test;
   var parts = [fmtShort(s.date) + " " + (isLib ? "séance libre (" + lieuLabel(s.lieu).toLowerCase() + (s.remplace ? ", remplace " + shortName(s.remplace) : "") + ")" : ci && ci.free ? cardioTitle(s).toLowerCase() : cNew ? (def ? def.short || def.name : "course") + (ci.ctype ? " (" + listLabel(CTYPES, ci.ctype).toLowerCase() + ")" : "") : s.plan ? s.plan.short : def ? def.short || def.name : s.type)];
   if (cNew) { var cs = cardioSummary(s, ci); if (cs) parts.push(cs); }
+  if (s.avSem) parts.push("avancée de la semaine " + s.semaine + " du programme");
   if (s.lim) parts.push("charges limitées (matériel de la maison), pas représentative de la force");
   var r = readiness(ckVals(s)), cv = ckVals(s); if (r) parts.push("forme " + fmt(r.avg, 1) + "/5 (" + CHECK.map(function (q) { return q.k + " " + cv[q.k]; }).join(", ") + ")");
   (s.liste || []).forEach(function (it) {
@@ -5534,11 +5571,15 @@ function bilLine(s) {
 function bilWeek(mon) {
   var sun = addDays(mon, 6), p = bilProgAt(mon), w = p ? weekOfProg(p, mon) : null;
   var ss = valuesOf(D.seances).filter(function (s) { return s.date >= mon && s.date <= sun && s.type !== "REPOS" && (hasData(s) || isSkipped(s)); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-  var done = ss.filter(function (s) { return realData(s); }), lines = ss.map(bilLine), formes = lines.map(function (l) { return l.forme; }).filter(function (x) { return x !== null; });
+  var av = !p ? [] : valuesOf(D.seances).filter(function (s) { return s.avSem && s.programme === p.id && s.semaine === w && s.date < mon && realData(s) && !(s.smod && s.smod.statut); });
+  /* une séance avancée compte dans sa semaine ; sa charge reste au jour où elle a été faite */
+  var done = ss.filter(function (s) { return realData(s) && !(s.avSem && p && s.programme === p.id && s.semaine > w); }).concat(av), lines = ss.map(bilLine), formes = lines.map(function (l) { return l.forme; }).filter(function (x) { return x !== null; });
   var charge = 0; ss.forEach(function (s) { charge += (s.smod && s.smod.statut ? smodLoad(s) : sessLoad(s)) || 0; });
   var planned = p ? bilPlanned(p, w) : null; if (planned !== null && planned < done.length) planned = done.length;
   var sw = sleepWeek(mon), notes = lines.filter(function (l) { return l.note; }).map(function (l) { return { date: l.date, t: l.note }; });
   var wd = p && p === P ? D.semaines[weekDocId(w)] : null; if (wd && wd.douleurs) notes.push({ date: sun, t: "Douleurs de la semaine : " + wd.douleurs });
+  lines.forEach(function (l, i) { if (ss[i].avSem) l.nom += " (sem. " + ss[i].semaine + ")"; });
+  lines = av.map(function (s) { return { date: s.date, nom: bilName(s), txt: "faite en avance", droite: "", ko: false, rpe: null, forme: null }; }).concat(lines);
   return { mon: mon, sun: sun, prog: p, w: w, ss: ss, done: done.length, planned: planned, lines: lines, skipped: ss.filter(isSkipped), forme: formes.length ? formes.reduce(function (a, b) { return a + b; }, 0) / formes.length : null,
     charge: charge || null, poids: weekAvg(mon), sommeil: sw.avg, notes: notes, deload: !!(p && p.deload && p.deload.indexOf(w) >= 0) };
 }
@@ -5879,6 +5920,12 @@ function onAct(ev) {
     case "chgundo": chgUndo(b.dataset.id); break;
     case "librecpt": (function () { var L = libreOf(S.date); if (!L) return; var v = b.dataset.v; if (v === "") delete L.compte; else { L.compte = v === "1"; delete L.compte; var au = libreCompte(L, L.remplace, S.date).auto; if (!!au !== (v === "1")) L.compte = v === "1"; } persist(); render(); })(); break;
     case "souex": case "soucoche": case "soufin": case "sourouvre": case "soudel": case "souguide": souAct(b.dataset.act, b); break;
+    case "avmarque": (function (id) { var s = D.seances[id]; if (!s) return; s.semaine = weekOf(s.date) + 1; s.avSem = 1; persist(); render(); voirBloc("sess-" + id); })(b.dataset.id); break;
+    case "seancedel": (function (id) {
+      var s = D.seances[id]; if (!s) return; var nm = s.type === LIBRE ? "la séance libre" : shortName(s.type);
+      function del() { delete D.seances[id]; persist(); render(); toast("Séance supprimée."); }
+      if (hasData(s) || (s.liste || []).length) dialog("Supprimer " + nm + " ?", '<p class="small">Tout ce que tu as mis dans cette séance sera effacé. Tes autres séances ne changent pas.</p>', [{ label: "Supprimer", cls: "danger", run: del }, { label: "Annuler", cls: "primary" }]); else del();
+    })(b.dataset.id); break;
     case "addj": addAct(b.dataset.v); break;
     case "cardiostart": cardioDialog(S.date, null); break;
     case "cardioedit": cardioDialog(S.date, b.dataset.id); break;

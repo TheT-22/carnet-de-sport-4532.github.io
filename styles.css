@@ -748,3 +748,6 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
   .sou-g { gap: 8px; } .sou-g .sou-1 { width: min(100%, 25vh); } .sou-g .sou-2 { width: min(100%, 46vh); margin: 0 auto; }
   .sou-t svg { width: 104px; height: 104px; } .sou-t b { font-size: 34px; } .sou-t span { font-size: 12px; } .sou-g p { font-size: 15px; line-height: 1.4; }
 }
+.av-h { margin: 18px 0 4px; font-weight: 700; }
+.linkbtn.danger { color: var(--stop); }
+.av-del { margin-left: 18px; }
