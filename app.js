@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.32.0";
+var APP_VERSION = "1.33.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1051,36 +1051,105 @@ var SOU = {
   "mo-squat": {"n": "Accroupi et bras au plafond", "c": 1, "i": "Accroupi, talons au sol si possible, coudes entre les genoux. Pose une main et lève l'autre bras en tournant.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
   "mo-adduct": {"n": "Jambe sur le côté, bassin en arrière", "c": 1, "i": "À quatre pattes, une jambe tendue sur le côté. Recule le bassin vers le talon, puis reviens.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
   "mo-mur": {"n": "Bras le long du mur", "c": 0, "i": "Dos et avant-bras contre le mur. Monte les bras sans décoller les mains, puis redescends.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
-  "mo-aiguille": {"n": "Bras au plafond, puis sous le corps", "c": 1, "i": "À quatre pattes, lève un bras vers le plafond, puis glisse-le sous toi jusqu'à poser l'épaule.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."}
+  "mo-aiguille": {"n": "Bras au plafond, puis sous le corps", "c": 1, "i": "À quatre pattes, lève un bras vers le plafond, puis glisse-le sous toi jusqu'à poser l'épaule.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-nuque": {"n": "Une main à la nuque, l'autre au dos", "c": 0, "i": "À plat ventre, front sur une serviette pliée. Une main derrière la nuque, l'autre dans le dos, puis échange-les en passant les bras par les côtés, sans toucher le sol.", "s": "", "e": "Aucune étude trouvée sur ce mouvement précis."},
+  "mo-nageur": {"n": "Des mains à la tête aux mains au dos", "c": 0, "i": "À plat ventre, front sur une serviette pliée. Mains derrière la tête, ouvre grand les bras sur les côtés, puis amène-les dans le bas du dos, sans toucher le sol. Reviens par le même chemin.", "s": "", "e": "Aucune étude trouvée sur ce mouvement précis."},
+  "et-quadpied": {"n": "Fente au sol, pied attrapé derrière", "c": 1, "i": "Un genou au sol, sur un coussin. Rentre le bassin, puis attrape ton pied arrière et ramène-le doucement vers la fesse. À éviter si le genou fait mal.", "s": "L'avant de la hanche et de la cuisse", "e": "Plus la hanche est allongée, plus ce muscle est tendu (Oshima, 2026)."},
+  "et-assis": {"n": "Assis, une jambe tendue", "c": 1, "i": "Une jambe tendue, l'autre pliée contre la cuisse. Penche le buste vers le pied depuis les hanches, le dos long.", "s": "L'arrière de la cuisse", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-debout": {"n": "Debout, buste vers le sol", "c": 0, "i": "Genoux un peu pliés, laisse descendre le buste et les bras vers le sol, la nuque relâchée. Remonte lentement.", "s": "L'arrière des cuisses", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-pigeon": {"n": "Jambe pliée devant, assis au sol", "c": 1, "i": "Une jambe pliée devant toi, l'autre allongée derrière. Bassin droit, puis avance un peu le buste. À éviter si le genou fait mal.", "s": "La fesse de la jambe avant", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-genou1": {"n": "Un genou vers la poitrine", "c": 1, "i": "Sur le dos, ramène un genou vers la poitrine à deux mains. L'autre jambe reste allongée au sol.", "s": "La fesse et le haut de la cuisse", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-papillon": {"n": "Assis, plantes de pieds jointes", "c": 0, "i": "Plantes de pieds l'une contre l'autre, laisse descendre les genoux. Penche-toi un peu en avant, le dos long.", "s": "L'intérieur des cuisses", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-laterale": {"n": "Fente sur le côté", "c": 1, "i": "Pieds très écartés, plie un genou et garde l'autre jambe tendue. Descends en gardant le talon d'appui au sol.", "s": "L'intérieur de la cuisse tendue", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-ecart": {"n": "Assis jambes écartées, buste vers un pied", "c": 1, "i": "Jambes écartées et tendues. Tourne-toi vers un pied et penche le buste dessus, sans arrondir d'un coup.", "s": "L'intérieur de la cuisse et le bas du dos", "e": "Pencher le buste en avant et sur le côté étire le plus les muscles du bas du dos (Masaki, 2019)."},
+  "et-jambesv": {"n": "Jambes ouvertes, sur le dos", "c": 0, "i": "Sur le dos, jambes en l'air. Laisse-les s'ouvrir par leur poids, les mains soutiennent les cuisses.", "s": "L'intérieur des cuisses", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-sumo": {"n": "Jambes écartées, mains sur les genoux", "c": 0, "i": "Pieds larges, pointes vers l'extérieur. Descends les fesses et repousse doucement les genoux vers l'extérieur avec les mains.", "s": "L'intérieur des cuisses", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-talons": {"n": "Assis sur les talons, buste en arrière", "c": 0, "i": "Assis sur les talons, dessus des pieds au sol. Pose les mains derrière toi et penche-toi un peu. À éviter si les genoux font mal.", "s": "L'avant des cuisses et des tibias", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-mains": {"n": "Mains jointes dans le dos", "c": 0, "i": "Joins les mains derrière toi, tends les bras et éloigne-les du corps en ouvrant la poitrine. Ne cambre pas.", "s": "La poitrine et l'avant des épaules", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-coudes": {"n": "Mains derrière la tête, coudes ouverts", "c": 0, "i": "Mains derrière la tête sans tirer dessus. Emmène les coudes vers l'arrière en ouvrant la poitrine.", "s": "La poitrine", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-flanc": {"n": "Debout, buste sur le côté", "c": 1, "i": "Pieds écartés, un bras au-dessus de la tête. Penche-toi du côté opposé, sans tourner ni avancer le buste.", "s": "Le côté du buste, de la hanche à l'aisselle", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-grand": {"n": "Bras au-dessus de la tête", "c": 0, "i": "Mains jointes au-dessus de la tête, grandis-toi en poussant vers le plafond, les côtes basses.", "s": "Les côtés du dos", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-hautdos": {"n": "Haut du dos rond, bras devant", "c": 0, "i": "Mains jointes devant toi, pousse-les loin en arrondissant le haut du dos, le menton rentré.", "s": "Entre les omoplates", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-crochet": {"n": "Mains jointes dans le dos, haut et bas", "c": 1, "i": "Une main passe par-dessus l'épaule, l'autre par le bas du dos. Rapproche-les sans forcer, avec une serviette si elles ne se touchent pas.", "s": "L'arrière du bras levé et l'épaule du bras du bas", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-nuque": {"n": "Menton vers la poitrine", "c": 0, "i": "Descends le menton vers la poitrine. Les mains posent leur poids derrière la tête, elles ne tirent pas.", "s": "La nuque", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-torsion": {"n": "Assis, buste tourné", "c": 1, "i": "Une jambe tendue, l'autre pied croisé par-dessus. Tourne le buste vers le genou plié et appuie le coude dessus.", "s": "La fesse et le côté du dos", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-cobra": {"n": "À plat ventre, buste relevé", "c": 0, "i": "Mains sous les épaules, relève doucement la poitrine, le bassin reste au sol. À éviter si le bas du dos fait mal.", "s": "Le ventre", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-genoux": {"n": "Genoux vers la poitrine", "c": 0, "i": "Sur le dos, ramène les deux genoux vers la poitrine à deux mains, les épaules relâchées.", "s": "Les fesses et le bas du dos", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-triceps": {"n": "Coude derrière la tête", "c": 1, "i": "Une main descend entre les omoplates, coude vers le plafond. L'autre main tire doucement le coude en arrière.", "s": "L'arrière du bras", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-extens": {"n": "Dessus de l'avant-bras", "c": 1, "i": "Bras tendu devant toi, paume vers le bas. L'autre main ramène doucement les doigts vers toi.", "s": "Le dessus de l'avant-bras", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-tete": {"n": "Demi-cercles de la tête", "c": 0, "i": "Penche la tête d'un côté, fais-la rouler devant en passant le menton près de la poitrine, puis de l'autre côté. Ne passe pas par l'arrière.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-epaules": {"n": "Cercles d'épaules", "c": 0, "i": "Bras relâchés, monte les épaules vers les oreilles, puis fais-les passer en arrière et redescendre. Change de sens à mi-chemin.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-coude": {"n": "Coude vers le plafond, à quatre pattes", "c": 1, "i": "Une main derrière la tête. Amène le coude vers l'autre bras, puis ouvre-le vers le plafond en tournant le haut du dos.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-bascule": {"n": "Bascules sur le dos", "c": 0, "i": "Assis, mains autour des jambes, dos rond. Roule en arrière jusqu'aux omoplates, jamais jusqu'à la nuque, puis reviens.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "mo-vrille": {"n": "Rotations du buste, debout", "c": 0, "i": "Pieds écartés, bras croisés devant toi. Tourne le buste d'un côté puis de l'autre, le bassin bouge peu.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."}
 };
 var SOUZ = { tout: "Corps entier", bas: "Bas du corps", haut: "Haut du corps" };
 var SOUL = {
   etir: { tout: ["et-flech", "et-ischio", "et-pecs", "et-fessiers", "et-dorsal", "et-rotation"], bas: ["et-flech", "et-ischio", "et-fessiers", "et-adduct", "et-quadri", "et-mollets"], haut: ["et-pecs", "et-dorsal", "et-epaule", "et-trapeze", "et-rotation", "et-avbras"] },
   mob: { tout: ["mo-chat", "mo-fente", "mo-9090", "mo-livre", "mo-squat", "mo-mur"], bas: ["mo-9090", "mo-fente", "mo-cheville", "mo-adduct", "mo-squat", "mo-chat"], haut: ["mo-chat", "mo-livre", "mo-mur", "mo-aiguille", "mo-fente", "mo-squat"] }
 };
+/* Groupes d'exercices qui travaillent la même zone. Une séance prend un exercice par groupe,
+   la suivante passe aux autres : c'est ce qui fait tourner toute la bibliothèque.
+   Les séances sans liste (x.ex) datent d'avant la 1.33 et gardent SOUL. */
+var SOUG = {
+  hanche: ["Avant de la hanche", "et-flech", "et-quadpied"],
+  arriere: ["Arrière des cuisses", "et-ischio", "et-assis", "et-debout"],
+  fesses: ["Fesses", "et-fessiers", "et-pigeon", "et-genou1"],
+  interieur: ["Intérieur des cuisses", "et-adduct", "et-papillon", "et-laterale", "et-ecart", "et-jambesv", "et-sumo"],
+  avant: ["Avant des cuisses", "et-quadri", "et-talons"],
+  mollets: ["Mollets", "et-mollets"],
+  poitrine: ["Poitrine", "et-pecs", "et-mains", "et-coudes"],
+  flancs: ["Côtés du dos", "et-dorsal", "et-flanc", "et-grand"],
+  epaules: ["Épaules et haut du dos", "et-epaule", "et-hautdos", "et-crochet"],
+  cou: ["Cou", "et-trapeze", "et-nuque"],
+  tronc: ["Dos et ventre", "et-rotation", "et-torsion", "et-cobra", "et-genoux"],
+  bras: ["Bras", "et-avbras", "et-triceps", "et-extens"],
+  dosm: ["Dos", "mo-chat", "mo-bascule"],
+  rotm: ["Rotation du haut du dos", "mo-livre", "mo-coude"],
+  rotn: ["Rotation du buste", "mo-aiguille", "mo-vrille"],
+  epm: ["Épaules, bras en l'air", "mo-nuque", "mo-mur"],
+  epn: ["Épaules, bras le long du corps", "mo-nageur", "mo-epaules"],
+  coum: ["Cou", "mo-tete"],
+  hanm: ["Hanches", "mo-9090"], fenm: ["Hanches et dos", "mo-fente"], chem: ["Chevilles", "mo-cheville"], addm: ["Intérieur des cuisses", "mo-adduct"], sqm: ["Hanches et chevilles", "mo-squat"]
+};
+var SOUP = {
+  etir: { tout: ["hanche", "arriere", "poitrine", "fesses", "flancs", "tronc"], bas: ["hanche", "arriere", "fesses", "interieur", "avant", "mollets"], haut: ["poitrine", "flancs", "epaules", "cou", "tronc", "bras"] },
+  mob: { tout: ["dosm", "fenm", "hanm", "rotm", "sqm", "epm"], bas: ["hanm", "fenm", "chem", "addm", "sqm", "dosm"], haut: ["dosm", "rotm", "epm", "epn", "rotn", "coum"] }
+};
+/* n : numéro de la sélection. En 15 min, les 6 groupes ; sinon 4, en alternant les groupes 1 à 4 et 3 à 6 */
+function souPlan(t, z, min, n) {
+  var P6 = SOUP[t][z], long = min === 15, d = !long && n % 2 ? 2 : 0;
+  return P6.slice(d, long ? 6 : d + 4).map(function (g, j) { var i = j + d, l = SOUG[g].slice(1); return l[(long || i === 2 || i === 3 ? n : Math.floor(n / 2)) % l.length]; });
+}
+/* Une séance de plus dans la même zone : la sélection suivante */
+function souNum(t, z) { return (Array.isArray(D.souplesse) ? D.souplesse : []).filter(function (x) { return souOk(x) && x.t === t && x.z === z; }).length; }
+function souEx(x) {
+  var p = x.t === "etir" ? "et-" : "mo-", l = Array.isArray(x.ex) ? x.ex.filter(function (k, i) { return typeof k === "string" && k.slice(0, 3) === p && Object.prototype.hasOwnProperty.call(SOU, k) && x.ex.indexOf(k) === i; }).slice(0, 6) : [];
+  return l.length ? l : SOUL[x.t][x.z].slice(0, x.min === 15 ? 6 : 4);
+}
 function souOk(x) { return !!x && typeof x === "object" && RE_JOUR.test(x.d) && (x.t === "etir" || x.t === "mob") && ["tout", "bas", "haut"].indexOf(x.z) >= 0 && [5, 10, 15].indexOf(x.min) >= 0; }
 /* Séances d'un jour, avec leur place dans D.souplesse */
 function souJour(d) { return (Array.isArray(D.souplesse) ? D.souplesse : []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return souOk(o.x) && o.x.d === d; }); }
 function souFait(x) { return x.f && typeof x.f === "object" ? x.f : (x.f = {}); }
-function souSeance(x) { return { ex: SOUL[x.t][x.z].slice(0, x.min === 15 ? 6 : 4), tours: x.min === 5 ? 1 : 2 }; }
+function souSeance(x) { return { ex: souEx(x), tours: x.min === 5 ? 1 : 2 }; }
 function souDose(k) { var c = SOU[k].c; return k.slice(0, 3) === "et-" ? (c ? "30 s par côté" : "60 s") : c ? "8 fois par côté" : "10 fois"; }
 function souTitre(x) { return (x.t === "etir" ? "Étirements" : "Mobilité") + ", " + SOUZ[x.z].toLowerCase(); }
 function souMin1(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
 function souSrc(k, p) { return "souplesse/" + k + (k.slice(0, 3) === "mo-" ? "-" + p : "") + ".webp"; }
-function souPic(k) { return '<img class="sou-i" src="' + souSrc(k, 2) + '" alt="" width="64" height="64">'; }
+function souPic(k) { return '<img class="sou-i" src="' + souSrc(k, k === "mo-nageur" ? 1 : 2) + '" alt="" width="64" height="64">'; }
 function souGrand(k) {
   if (k.slice(0, 3) === "et-") return '<img class="sou-1" src="' + souSrc(k) + '" alt="">';
   return '<div class="sou-2">' + [1, 2].map(function (p) { return '<figure><img src="' + souSrc(k, p) + '" alt=""><figcaption>' + p + "</figcaption></figure>"; }).join("") + "</div>";
 }
 function souChoix() {
-  var st = { t: "etir", z: "tout", min: 10 }, date = S.date;
+  var st = { t: "etir", z: "tout", min: 10, n: 0 }, date = S.date; st.n = souNum(st.t, st.z);
   function sg(k, l, stack) { return '<div class="seg' + (stack ? " stack" : " sou-s") + '" role="group">' + l.map(function (x) { return '<button type="button" data-sh="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(st[k]) === String(x[0])) + '">' + (stack ? "<b>" + x[1] + '</b><span class="sub small">' + x[2] + "</span>" : x[1]) + "</button>"; }).join("") + "</div>"; }
   function draw() {
-    var s = souSeance(st);
+    st.ex = souPlan(st.t, st.z, st.min, st.n); var s = souSeance(st);
     return '<h2 id="dlg-t">Étirements et mobilité</h2>' + sg("t", [["etir", "Étirements", "Positions tenues. Le soir ou après l'effort."], ["mob", "Mobilité", "Mouvements lents. À tout moment, même avant une séance."]], true) +
       '<div class="scale"><div class="scale-q"><span>Zone</span></div>' + sg("z", keysOf(SOUZ).map(function (k) { return [k, SOUZ[k]]; })) + "</div>" +
       '<div class="scale"><div class="scale-q"><span>Durée</span></div>' + sg("min", [[5, "5 min"], [10, "10 min"], [15, "15 min"]]) + "</div>" +
-      '<div class="sou-ap"><div class="sou-pics">' + s.ex.map(souPic).join("") + '</div><p class="small muted">' + s.ex.length + " exercices, " + (s.tours > 1 ? s.tours + " passages" : "1 passage") + ". Sans matériel.</p></div>" +
+      '<div class="sou-ap"><div class="sou-pics">' + s.ex.map(souPic).join("") + '</div><p class="small muted">' + s.ex.length + " exercices, " + (s.tours > 1 ? s.tours + " passages" : "1 passage") + ". Sans matériel.</p>" + '<div><button type="button" class="linkbtn" data-sh="autre">Autre sélection</button></div></div>' +
       '<div class="row"><button type="button" class="btn primary grow" data-sh="go">Ajouter la séance</button><button type="button" class="btn quiet" data-sh="cancel">Annuler</button></div>';
   }
   openSheet(draw(), function (b, close, back) {
@@ -1088,11 +1157,11 @@ function souChoix() {
     if (a === "cancel") { close(); return; }
     if (a === "go") {
       close(); if (!Array.isArray(D.souplesse)) D.souplesse = [];
-      D.souplesse.push({ d: date, t: st.t, z: st.z, min: st.min, f: {} }); S.souO = null; persist(); render(); voirBloc("sou-" + (D.souplesse.length - 1)); return;
+      D.souplesse.push({ d: date, t: st.t, z: st.z, min: st.min, ex: st.ex.slice(), f: {} }); S.souO = null; persist(); render(); voirBloc("sou-" + (D.souplesse.length - 1)); return;
     }
-    st[a] = a === "min" ? Number(v) : v;
+    if (a === "autre") st.n++; else { st[a] = a === "min" ? Number(v) : v; if (a !== "min") st.n = souNum(st.t, st.z); }
     var dl = back.querySelector(".dialog"), y = dl.scrollTop; dl.innerHTML = draw(); dl.scrollTop = y;
-    var f = dl.querySelector('[data-sh="' + a + '"][data-v="' + v + '"]'); if (f) f.focus({ preventScroll: true });
+    var f = dl.querySelector('[data-sh="' + a + '"]' + (v ? '[data-v="' + v + '"]' : "")); if (f) f.focus({ preventScroll: true });
   }, true);
 }
 function souBloc(o) {
@@ -1104,7 +1173,7 @@ function souBloc(o) {
     s.ex.map(function (k) {
       var e = SOU[k], ou = S.souO === i + ":" + k;
       return '<div class="sou-e"><div class="sou-r"><button type="button" class="sou-o" data-act="souex" data-v="' + i + ":" + k + '" aria-expanded="' + ou + '">' + souPic(k) + "<span><b>" + e.n + '</b><span class="small muted">' + souDose(k) + (s.tours > 1 ? ", " + s.tours + " passages" : "") + '</span></span></button><button type="button" class="sou-v" role="checkbox" aria-checked="' + !!f[k] + '" aria-label="' + e.n + ', fait" data-act="soucoche" data-i="' + i + '" data-k="' + k + '"><i aria-hidden="true">' + (f[k] ? "✓" : "") + "</i></button></div>" +
-        (ou ? '<div class="sou-d">' + souGrand(k) + "<p>" + e.i + "</p>" + (e.s ? '<p class="small muted">Tu dois le sentir ici : ' + souMin1(e.s) + ".</p>" : "") + '<p class="tiny muted">' + e.e + "</p></div>" : "") + "</div>";
+        (ou ? '<div class="sou-d">' + souGrand(k) + "<p>" + e.i + "</p>" + (e.s ? '<p class="small muted">Tu dois le sentir ici : ' + souMin1(e.s) + ".</p>" : "") + '<p class="tiny muted">' + e.e + '</p><div><button type="button" class="btn small" data-act="souremp" data-i="' + i + '" data-k="' + k + '">Remplacer cet exercice</button></div></div>' : "") + "</div>";
     }).join("") + '</div><button type="button" class="btn wide" data-act="soufin" data-i="' + i + '">Terminer</button><div><button type="button" class="btn small quiet danger" data-act="soudel" data-i="' + i + '">Supprimer cette séance</button></div></section>';
 }
 function souAct(a, b) {
@@ -1112,6 +1181,7 @@ function souAct(a, b) {
   if (a === "souex") { S.souO = S.souO === b.dataset.v ? null : b.dataset.v; render(); return; }
   if (!souOk(x)) return;
   if (a === "souguide") { souGuide(x, i); return; }
+  if (a === "souremp") { souRemplace(x, i, b.dataset.k); return; }
   if (a === "soudel") {
     dialog("Supprimer cette séance ?", '<p class="small">' + souTitre(x) + ", " + x.min + " min. Tes autres séances ne changent pas.</p>", [{ label: "Supprimer", cls: "danger", run: function () { D.souplesse.splice(i, 1); S.souO = null; persist(); render(); toast("Séance supprimée."); } }, { label: "Annuler", cls: "primary" }]);
     return;
@@ -1123,6 +1193,16 @@ function souAct(a, b) {
 }
 /* Semaine : une ligne discrète sous la séance du jour */
 function souSemaine(d) { return souJour(d).filter(function (o) { return o.x.ok; }).map(function (o) { return '<span class="sou-w">' + (o.x.t === "etir" ? "Étirements" : "Mobilité") + ", " + o.x.min + " min</span>"; }).join(""); }
+function souRemplace(x, i, k) {
+  var ex = souEx(x), pr = x.t === "etir" ? "et-" : "mo-", G = keysOf(SOUG).filter(function (g) { return SOUG[g][1].slice(0, 3) === pr; }), g0 = G.filter(function (g) { return SOUG[g].indexOf(k) > 0; })[0];
+  if (ex.indexOf(k) < 0) return;
+  function rang(g, t) { var l = SOUG[g].slice(1).filter(function (q) { return ex.indexOf(q) < 0; }); return !l.length ? "" : '<p class="sou-gt">' + t + '</p><div class="pick-list">' + l.map(function (q) { return '<button type="button" class="pick sou-p" data-sh="q" data-v="' + q + '">' + souPic(q) + "<span><b>" + SOU[q].n + '</b><span class="small muted">' + souDose(q) + "</span></span></button>"; }).join("") + "</div>"; }
+  var m = g0 ? rang(g0, "Même zone : " + souMin1(SOUG[g0][0])) : "";
+  openSheet('<h2 id="dlg-t">Remplacer</h2><p class="small muted">À la place de « ' + SOU[k].n + " ».</p>" + m + G.filter(function (g) { return g !== g0; }).map(function (g) { return rang(g, SOUG[g][0]); }).join("") + '<div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>', function (b, close) {
+    close(); if (b.dataset.sh !== "q" || !SOU[b.dataset.v]) return;
+    var v = b.dataset.v; x.ex = ex.map(function (q) { return q === k ? v : q; }); delete souFait(x)[k]; delete x.p; S.souO = i + ":" + v; persist(); render();
+  }, true);
+}
 function souTexte(mon) {
   var l = []; for (var i = 0; i < 7; i++) souJour(addDays(mon, i)).forEach(function (o) { if (o.x.ok) l.push(o.x); });
   return l.length ? "\nÉTIREMENTS ET MOBILITÉ (facultatif, hors charge) : " + l.map(function (x) { return fmtShort(x.d) + " " + souMin1(souTitre(x)) + " " + x.min + " min"; }).join(" ; ") : "";
@@ -1173,7 +1253,7 @@ function souGuide(x, i) {
     var bipOn = !(D.vue && D.vue.bip === false), cote = e.c ? (e.c === 1 ? "Premier côté" : "Autre côté") : "";
     var cercle = '<div class="sou-t' + (ph === "prep" && e.s ? " prep" : "") + '"><svg viewBox="0 0 200 200" width="150" height="150" aria-hidden="true"><circle cx="100" cy="100" r="86" class="f"/><circle id="sou-c" cx="100" cy="100" r="86" class="a" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="0" transform="rotate(-90 100 100)"/></svg><div>' + (e.s ? '<b id="sou-t">' + duree() + "</b><span>" + (pause ? "en pause" : ph === "prep" ? "en place" : "secondes") + "</span>" : "<b>" + (e.c ? 8 : 10) + "</b><span>fois</span>") + "</div></div>";
     return '<div class="sou-g"><div class="row spread"><span class="small muted">Exercice ' + (e.j + 1) + " sur " + s.ex.length + (s.tours > 1 ? ", passage " + e.t + " sur " + s.tours : "") + '</span><button type="button" class="linkbtn" data-sh="x">Quitter</button></div><div class="sou-b" aria-hidden="true">' + s.ex.map(function (k, j) { return '<i class="' + (j < e.j ? "f" : j === e.j ? "c" : "") + '"></i>'; }).join("") + '</div><h2 id="dlg-t" tabindex="-1">' + o.n + "</h2>" + souGrand(e.k) + "<p>" + o.i + "</p>" + cercle +
-      '<p class="sou-c" role="status"><b>' + (e.s && ph === "prep" ? (e.c === 2 ? "Change de côté" : "Mets-toi en place") : cote || "Les deux côtés ensemble") + "</b></p>" +
+      '<p class="sou-c" role="status"><b>' + (e.s && ph === "prep" ? (e.c === 2 ? "Change de côté" : "Mets-toi en place") : cote || (e.k === "mo-nuque" || e.k === "mo-vrille" || e.k === "mo-tete" ? "En changeant de côté à chaque fois" : "Les deux côtés ensemble")) + "</b></p>" +
       '<div class="row">' + (e.s ? '<button type="button" class="btn grow" data-sh="p">' + (pause ? "Reprendre" : "Pause") + "</button>" : '<button type="button" class="btn grow" data-sh="prec"' + (n ? "" : " disabled") + ">Précédent</button>") + '<button type="button" class="btn primary grow" data-sh="suiv">' + (n === E.length - 1 ? "Terminer" : "Suivant") + "</button></div>" +
       '<div class="row spread">' + (nx ? '<span class="small muted">Ensuite : ' + souMin1(SOU[nx.k].n) + "</span>" : "<span></span>") + (e.s ? '<button type="button" class="linkbtn sou-son" data-sh="bip" aria-pressed="' + bipOn + '">' + (bipOn ? "Couper le bip" : "Activer le bip") + "</button>" : "") + "</div></div>";
   }
@@ -5919,7 +5999,7 @@ function onAct(ev) {
     case "chgopen": (function () { var cid = b.dataset.id, ci = cid.lastIndexOf("_"); chgSheet(cid.slice(0, ci), cid.slice(ci + 1)); })(); break;
     case "chgundo": chgUndo(b.dataset.id); break;
     case "librecpt": (function () { var L = libreOf(S.date); if (!L) return; var v = b.dataset.v; if (v === "") delete L.compte; else { L.compte = v === "1"; delete L.compte; var au = libreCompte(L, L.remplace, S.date).auto; if (!!au !== (v === "1")) L.compte = v === "1"; } persist(); render(); })(); break;
-    case "souex": case "soucoche": case "soufin": case "sourouvre": case "soudel": case "souguide": souAct(b.dataset.act, b); break;
+    case "souex": case "soucoche": case "soufin": case "sourouvre": case "soudel": case "souremp": case "souguide": souAct(b.dataset.act, b); break;
     case "avmarque": (function (id) { var s = D.seances[id]; if (!s) return; s.semaine = weekOf(s.date) + 1; s.avSem = 1; persist(); render(); voirBloc("sess-" + id); })(b.dataset.id); break;
     case "seancedel": (function (id) {
       var s = D.seances[id]; if (!s) return; var nm = s.type === LIBRE ? "la séance libre" : shortName(s.type);

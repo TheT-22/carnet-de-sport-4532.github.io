@@ -751,3 +751,5 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .av-h { margin: 18px 0 4px; font-weight: 700; }
 .linkbtn.danger { color: var(--stop); }
 .av-del { margin-left: 18px; }
+.sou-p { grid-template-columns: 64px 1fr; gap: 12px; }
+.sou-gt { margin: 16px 0 6px; font-weight: 700; }
