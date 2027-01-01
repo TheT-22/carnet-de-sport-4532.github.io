@@ -6,7 +6,7 @@
 (function () {
 "use strict";
 
-var APP_VERSION = "1.33.0";
+var APP_VERSION = "1.34.0";
 var KEY = "carnet-muscu:v1";
 
 /* ================= Stockage local ================= */
@@ -1036,7 +1036,7 @@ var SOU = {
   "et-fessiers": {"n": "Cheville sur le genou, sur le dos", "c": 1, "i": "Pose une cheville sur l'autre genou, attrape la cuisse du dessous et ramène-la vers toi, un peu vers l'épaule opposée.", "s": "La fesse de la jambe croisée", "e": "C'est l'angle qui étire le plus le muscle profond de la fesse (Itsuda, 2024)."},
   "et-adduct": {"n": "Genoux écartés, à quatre pattes", "c": 0, "i": "Écarte les genoux autant que possible, puis recule doucement le bassin vers les talons, le dos long.", "s": "L'intérieur des cuisses", "e": "La partie arrière des adducteurs est la plus étirée avec la hanche pliée à 90° (Ogawa, 2020)."},
   "et-quadri": {"n": "Talon-fesse, allongé sur le côté", "c": 1, "i": "Attrape la cheville du dessus et ramène le talon vers la fesse, la cuisse alignée avec le corps ou un peu en arrière.", "s": "L'avant de la cuisse", "e": "Plus la hanche est allongée, plus ce muscle est tendu (Oshima, 2026)."},
-  "et-mollets": {"n": "Mollet, mains au mur", "c": 1, "i": "Jambe arrière tendue, talon collé au sol, avance le bassin vers le mur. Au 2e passage, plie un peu le genou arrière.", "s": "Le mollet, puis plus bas avec le genou plié", "e": "Étirer le mollet fait gagner 2 à 3° de cheville en moyenne (Radford, 2006)."},
+  "et-mollets": {"n": "Mollet, mains au mur", "c": 1, "i": "Jambe arrière tendue, talon collé au sol, avance le bassin vers le mur.", "s": "Le haut du mollet", "e": "Étirer le mollet fait gagner 2 à 3° de cheville en moyenne (Radford, 2006)."},
   "et-pecs": {"n": "Avant-bras au mur", "c": 1, "i": "Avant-bras contre un mur ou une porte, coude un peu plus haut que l'épaule. Avance d'un pas et tourne le buste à l'opposé.", "s": "La poitrine et l'avant de l'épaule", "e": "De trois étirements comparés, c'est celui qui allonge le plus le petit pectoral (Borstad, 2006)."},
   "et-dorsal": {"n": "Mains décalées, assis sur les talons", "c": 1, "i": "Assis sur les talons, avance les deux mains loin devant puis marche avec elles d'un côté. Garde les fesses basses.", "s": "Le côté du dos, sous le bras", "e": "Exercice courant : aucune étude comparative trouvée."},
   "et-epaule": {"n": "Bras croisé devant la poitrine", "c": 1, "i": "Dos au mur, épaule basse et en arrière, ramène le bras devant toi en tirant juste au-dessus du coude.", "s": "L'arrière de l'épaule", "e": "Quatre semaines font gagner environ 20° de rotation d'épaule (McClure, 2007)."},
@@ -1081,75 +1081,85 @@ var SOU = {
   "mo-epaules": {"n": "Cercles d'épaules", "c": 0, "i": "Bras relâchés, monte les épaules vers les oreilles, puis fais-les passer en arrière et redescendre. Change de sens à mi-chemin.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
   "mo-coude": {"n": "Coude vers le plafond, à quatre pattes", "c": 1, "i": "Une main derrière la tête. Amène le coude vers l'autre bras, puis ouvre-le vers le plafond en tournant le haut du dos.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
   "mo-bascule": {"n": "Bascules sur le dos", "c": 0, "i": "Assis, mains autour des jambes, dos rond. Roule en arrière jusqu'aux omoplates, jamais jusqu'à la nuque, puis reviens.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
-  "mo-vrille": {"n": "Rotations du buste, debout", "c": 0, "i": "Pieds écartés, bras croisés devant toi. Tourne le buste d'un côté puis de l'autre, le bassin bouge peu.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."}
+  "mo-vrille": {"n": "Rotations du buste, debout", "c": 0, "i": "Pieds écartés, bras croisés devant toi. Tourne le buste d'un côté puis de l'autre, le bassin bouge peu.", "s": "", "e": "Exercice courant : aucune étude comparative trouvée."},
+  "et-soleaire": {"n": "Mollet, genou plié", "c": 1, "i": "Face au mur, un pied derrière. Plie le genou arrière en gardant le talon collé au sol.", "s": "Le bas du mollet", "e": "Genou plié, l'étirement passe surtout dans le muscle profond du mollet (Le Sant, 2017)."},
+  "et-quadebout": {"n": "Talon-fesse, debout", "c": 1, "i": "Une main au mur. Attrape ta cheville, ramène le talon vers la fesse, genoux côte à côte et bassin rentré.", "s": "L'avant de la cuisse", "e": "Plus la hanche est allongée, plus ce muscle est tendu (Oshima, 2026)."},
+  "et-croise": {"n": "Debout, jambes croisées", "c": 1, "i": "Une main au mur. Passe la jambe la plus loin du mur derrière l'autre, puis pousse la hanche vers l'extérieur.", "s": "Le côté de la hanche", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-psoaslat": {"n": "Fente basse, buste incliné", "c": 1, "i": "Même fente, bassin rentré. Lève le bras du côté du genou au sol, puis penche-toi du côté opposé.", "s": "L'avant de la hanche et le côté du ventre", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-cobratour": {"n": "À plat ventre, buste tourné", "c": 1, "i": "Buste relevé, bassin au sol. Tourne-toi pour regarder derrière une épaule. À éviter si le bas du dos fait mal.", "s": "Le côté du ventre", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-lombcote": {"n": "Assis, buste en avant et de côté", "c": 1, "i": "Assis en tailleur, arrondis le dos vers l'avant, puis penche-toi d'un côté avec le bras opposé loin devant.", "s": "Le bas du dos, d'un côté", "e": "Pencher le buste en avant et sur le côté étire le plus les muscles du bas du dos (Masaki, 2019)."},
+  "et-pecbas": {"n": "Bras haut au mur", "c": 1, "i": "Avant-bras contre un mur, coude nettement au-dessus de l'épaule. Avance d'un pas et tourne le buste à l'opposé.", "s": "Le bas de la poitrine", "e": "Bras plus haut : c'est la partie basse du pectoral qui s'étire le plus (Umehara, 2021)."},
+  "et-maindos": {"n": "Main dans le dos", "c": 1, "i": "Passe une main dans le bas du dos. Avec l'autre main, tire doucement le poignet vers le côté opposé.", "s": "L'avant et le côté de l'épaule", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-dorsmur": {"n": "Mains au mur, hanches en arrière", "c": 0, "i": "Mains au mur, recule et descends le buste entre les bras, genoux un peu pliés. Pousse les hanches en arrière.", "s": "Les côtés du dos, sous les bras", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-bicepsl": {"n": "Bras tendu derrière", "c": 1, "i": "Dos au mur, à un pas. Pose une main derrière toi, bras tendu et plus bas que l'épaule, puis avance le buste.", "s": "L'avant du bras", "e": "Bras en arrière : la position qui étire le plus le chef long du biceps (Iwane, 2023)."},
+  "et-bicepsc": {"n": "Bras ouvert au mur", "c": 1, "i": "Bras tendu à hauteur d'épaule, main au mur, pouce vers le bas. Tourne le buste à l'opposé.", "s": "L'avant du bras, côté poitrine", "e": "Bras ouvert, pouce vers le bas : la position qui étire le plus le chef court du biceps (Iwane, 2023)."},
+  "et-flechis": {"n": "Bras tendu, doigts vers le haut", "c": 1, "i": "Bras tendu devant toi, paume vers l'avant, doigts vers le haut. L'autre main ramène doucement les doigts vers toi.", "s": "L'intérieur de l'avant-bras", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."},
+  "et-tricepsb": {"n": "Coude derrière la tête, coude très plié", "c": 1, "i": "Même position. Plie le coude au maximum, la main descend le plus bas possible entre les omoplates.", "s": "L'arrière du bras, près du coude", "e": "Position choisie d'après l'anatomie : aucune étude comparative trouvée."}
 };
 var SOUZ = { tout: "Corps entier", bas: "Bas du corps", haut: "Haut du corps" };
 var SOUL = {
   etir: { tout: ["et-flech", "et-ischio", "et-pecs", "et-fessiers", "et-dorsal", "et-rotation"], bas: ["et-flech", "et-ischio", "et-fessiers", "et-adduct", "et-quadri", "et-mollets"], haut: ["et-pecs", "et-dorsal", "et-epaule", "et-trapeze", "et-rotation", "et-avbras"] },
   mob: { tout: ["mo-chat", "mo-fente", "mo-9090", "mo-livre", "mo-squat", "mo-mur"], bas: ["mo-9090", "mo-fente", "mo-cheville", "mo-adduct", "mo-squat", "mo-chat"], haut: ["mo-chat", "mo-livre", "mo-mur", "mo-aiguille", "mo-fente", "mo-squat"] }
 };
-/* Groupes d'exercices qui travaillent la même zone. Une séance prend un exercice par groupe,
-   la suivante passe aux autres : c'est ce qui fait tourner toute la bibliothèque.
-   Les séances sans liste (x.ex) datent d'avant la 1.33 et gardent SOUL. */
+/* La séance complète : chaque muscle, du mollet à l'avant-bras, avec une position par passage.
+   Le passage B change de position pour étirer d'autres faisceaux. z : bas ou haut du corps. */
+var SOUC = {
+  etir: [
+    ["Mollets", "bas", "et-mollets", "et-soleaire"], ["Quadriceps", "bas", "et-quadebout", "et-quadpied"], ["Ischio-jambiers", "bas", "et-debout", "et-ecart"],
+    ["Adducteurs", "bas", "et-laterale", "et-adduct"], ["Abducteurs", "bas", "et-croise", "et-torsion"], ["Fessiers", "bas", "et-fessiers", "et-pigeon"], ["Psoas et hanche", "bas", "et-flech", "et-psoaslat"],
+    ["Abdominaux", "haut", "et-cobra", "et-cobratour"], ["Lombaires", "haut", "et-genoux", "et-lombcote"], ["Pectoraux", "haut", "et-pecs", "et-pecbas"], ["Épaules", "haut", "et-epaule", "et-maindos"],
+    ["Grand dorsal", "haut", "et-flanc", "et-dorsmur"], ["Trapèzes", "haut", "et-trapeze", "et-hautdos"], ["Biceps", "haut", "et-bicepsl", "et-bicepsc"], ["Triceps", "haut", "et-triceps", "et-tricepsb"], ["Avant-bras", "haut", "et-flechis", "et-extens"]
+  ],
+  mob: [
+    ["Chevilles", "bas", "mo-cheville", "mo-squat"], ["Hanches", "bas", "mo-adduct", "mo-9090"], ["Avant de la hanche", "bas", "mo-fente", null],
+    ["Dos", "haut", "mo-chat", "mo-bascule"], ["Haut du dos", "haut", "mo-livre", "mo-coude"], ["Buste", "haut", "mo-aiguille", "mo-vrille"],
+    ["Épaules, bras en l'air", "haut", "mo-mur", "mo-nuque"], ["Épaules", "haut", "mo-nageur", "mo-epaules"], ["Cou", "haut", "mo-tete", null]
+  ]
+};
+/* Les autres exercices du même muscle, pour « Remplacer » */
 var SOUG = {
-  hanche: ["Avant de la hanche", "et-flech", "et-quadpied"],
-  arriere: ["Arrière des cuisses", "et-ischio", "et-assis", "et-debout"],
-  fesses: ["Fesses", "et-fessiers", "et-pigeon", "et-genou1"],
-  interieur: ["Intérieur des cuisses", "et-adduct", "et-papillon", "et-laterale", "et-ecart", "et-jambesv", "et-sumo"],
-  avant: ["Avant des cuisses", "et-quadri", "et-talons"],
-  mollets: ["Mollets", "et-mollets"],
-  poitrine: ["Poitrine", "et-pecs", "et-mains", "et-coudes"],
-  flancs: ["Côtés du dos", "et-dorsal", "et-flanc", "et-grand"],
-  epaules: ["Épaules et haut du dos", "et-epaule", "et-hautdos", "et-crochet"],
-  cou: ["Cou", "et-trapeze", "et-nuque"],
-  tronc: ["Dos et ventre", "et-rotation", "et-torsion", "et-cobra", "et-genoux"],
-  bras: ["Bras", "et-avbras", "et-triceps", "et-extens"],
-  dosm: ["Dos", "mo-chat", "mo-bascule"],
-  rotm: ["Rotation du haut du dos", "mo-livre", "mo-coude"],
-  rotn: ["Rotation du buste", "mo-aiguille", "mo-vrille"],
-  epm: ["Épaules, bras en l'air", "mo-nuque", "mo-mur"],
-  epn: ["Épaules, bras le long du corps", "mo-nageur", "mo-epaules"],
-  coum: ["Cou", "mo-tete"],
-  hanm: ["Hanches", "mo-9090"], fenm: ["Hanches et dos", "mo-fente"], chem: ["Chevilles", "mo-cheville"], addm: ["Intérieur des cuisses", "mo-adduct"], sqm: ["Hanches et chevilles", "mo-squat"]
+  "Mollets": ["et-mollets", "et-soleaire"], "Quadriceps": ["et-quadebout", "et-quadpied", "et-quadri", "et-talons"], "Ischio-jambiers": ["et-debout", "et-ecart", "et-ischio", "et-assis"],
+  "Adducteurs": ["et-laterale", "et-adduct", "et-papillon", "et-sumo", "et-jambesv"], "Abducteurs": ["et-croise", "et-torsion"], "Fessiers": ["et-fessiers", "et-pigeon", "et-genou1"], "Psoas et hanche": ["et-flech", "et-psoaslat"],
+  "Abdominaux": ["et-cobra", "et-cobratour"], "Lombaires": ["et-genoux", "et-lombcote", "et-rotation"], "Pectoraux": ["et-pecs", "et-pecbas", "et-mains", "et-coudes"], "Épaules": ["et-epaule", "et-maindos", "et-crochet"],
+  "Grand dorsal": ["et-flanc", "et-dorsmur", "et-dorsal", "et-grand"], "Trapèzes": ["et-trapeze", "et-hautdos", "et-nuque"], "Biceps": ["et-bicepsl", "et-bicepsc"], "Triceps": ["et-triceps", "et-tricepsb"], "Avant-bras": ["et-flechis", "et-extens", "et-avbras"],
+  "Chevilles et hanches": ["mo-cheville", "mo-squat", "mo-adduct", "mo-9090", "mo-fente"], "Dos et buste": ["mo-chat", "mo-bascule", "mo-livre", "mo-coude", "mo-aiguille", "mo-vrille"], "Épaules et cou": ["mo-mur", "mo-nuque", "mo-nageur", "mo-epaules", "mo-tete"]
 };
-var SOUP = {
-  etir: { tout: ["hanche", "arriere", "poitrine", "fesses", "flancs", "tronc"], bas: ["hanche", "arriere", "fesses", "interieur", "avant", "mollets"], haut: ["poitrine", "flancs", "epaules", "cou", "tronc", "bras"] },
-  mob: { tout: ["dosm", "fenm", "hanm", "rotm", "sqm", "epm"], bas: ["hanm", "fenm", "chem", "addm", "sqm", "dosm"], haut: ["dosm", "rotm", "epm", "epn", "rotn", "coum"] }
-};
-/* n : numéro de la sélection. En 15 min, les 6 groupes ; sinon 4, en alternant les groupes 1 à 4 et 3 à 6 */
-function souPlan(t, z, min, n) {
-  var P6 = SOUP[t][z], long = min === 15, d = !long && n % 2 ? 2 : 0;
-  return P6.slice(d, long ? 6 : d + 4).map(function (g, j) { var i = j + d, l = SOUG[g].slice(1); return l[(long || i === 2 || i === 3 ? n : Math.floor(n / 2)) % l.length]; });
+/* p : "A", "B" ou "AB" ; un tableau d'exercices par passage */
+function souPlan(t, z, p) { return p.split("").map(function (l) { return SOUC[t].filter(function (m) { return (z === "tout" || m[1] === z) && m[l === "A" ? 2 : 3]; }).map(function (m) { return m[l === "A" ? 2 : 3]; }); }); }
+function souMuscle(k) { return keysOf(SOUG).filter(function (g) { return SOUG[g].indexOf(k) >= 0; })[0] || ""; }
+function souMinutes(ex) { var s = 0; ex.forEach(function (l) { l.forEach(function (k) { var e = SOU[k]; s += e.c ? 2 * (SOU_PREP + (k.slice(0, 3) === "et-" ? 30 : 32)) : SOU_PREP + (k.slice(0, 3) === "et-" ? 30 : 40); }); }); return Math.max(1, Math.round(s / 60)); }
+function souPasses(x) {
+  var p = x.t === "etir" ? "et-" : "mo-", vu = {}, l = Array.isArray(x.ex) ? x.ex.filter(Array.isArray).slice(0, 2).map(function (g) { return g.filter(function (k) { if (typeof k !== "string" || k.slice(0, 3) !== p || !Object.prototype.hasOwnProperty.call(SOU, k) || vu[k]) return false; vu[k] = 1; return true; }).slice(0, 20); }).filter(function (g) { return g.length; }) : [];
+  return l.length ? l : souPlan(x.t, x.z, x.p3);
 }
-/* Une séance de plus dans la même zone : la sélection suivante */
-function souNum(t, z) { return (Array.isArray(D.souplesse) ? D.souplesse : []).filter(function (x) { return souOk(x) && x.t === t && x.z === z; }).length; }
 function souEx(x) {
+  if (x.v === 3) return souPasses(x).reduce(function (o, l) { return o.concat(l); }, []);
   var p = x.t === "etir" ? "et-" : "mo-", l = Array.isArray(x.ex) ? x.ex.filter(function (k, i) { return typeof k === "string" && k.slice(0, 3) === p && Object.prototype.hasOwnProperty.call(SOU, k) && x.ex.indexOf(k) === i; }).slice(0, 6) : [];
   return l.length ? l : SOUL[x.t][x.z].slice(0, x.min === 15 ? 6 : 4);
 }
-function souOk(x) { return !!x && typeof x === "object" && RE_JOUR.test(x.d) && (x.t === "etir" || x.t === "mob") && ["tout", "bas", "haut"].indexOf(x.z) >= 0 && [5, 10, 15].indexOf(x.min) >= 0; }
+function souOk(x) { return !!x && typeof x === "object" && RE_JOUR.test(x.d) && (x.t === "etir" || x.t === "mob") && ["tout", "bas", "haut"].indexOf(x.z) >= 0 && (x.v === 3 ? x.min > 0 && x.min <= 90 && x.min % 1 === 0 && ["A", "B", "AB"].indexOf(x.p3) >= 0 : [5, 10, 15].indexOf(x.min) >= 0); }
 /* Séances d'un jour, avec leur place dans D.souplesse */
 function souJour(d) { return (Array.isArray(D.souplesse) ? D.souplesse : []).map(function (x, i) { return { x: x, i: i }; }).filter(function (o) { return souOk(o.x) && o.x.d === d; }); }
 function souFait(x) { return x.f && typeof x.f === "object" ? x.f : (x.f = {}); }
-function souSeance(x) { return { ex: souEx(x), tours: x.min === 5 ? 1 : 2 }; }
-function souDose(k) { var c = SOU[k].c; return k.slice(0, 3) === "et-" ? (c ? "30 s par côté" : "60 s") : c ? "8 fois par côté" : "10 fois"; }
+function souSeance(x) { return { ex: souEx(x), tours: x.v === 3 || x.min === 5 ? 1 : 2, pa: x.v === 3 ? souPasses(x) : null }; }
+function souDose(k, x) { var c = SOU[k].c; return k.slice(0, 3) === "et-" ? (c ? "30 s par côté" : x && x.v !== 3 ? "60 s" : "30 s") : c ? "8 fois par côté" : "10 fois"; }
 function souTitre(x) { return (x.t === "etir" ? "Étirements" : "Mobilité") + ", " + SOUZ[x.z].toLowerCase(); }
 function souMin1(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
-function souSrc(k, p) { return "souplesse/" + k + (k.slice(0, 3) === "mo-" ? "-" + p : "") + ".webp"; }
+function souSrc(k, p) { return "souplesse/" + (k === "et-tricepsb" ? "et-triceps" : k) + (k.slice(0, 3) === "mo-" ? "-" + p : "") + ".webp"; }
 function souPic(k) { return '<img class="sou-i" src="' + souSrc(k, k === "mo-nageur" ? 1 : 2) + '" alt="" width="64" height="64">'; }
 function souGrand(k) {
   if (k.slice(0, 3) === "et-") return '<img class="sou-1" src="' + souSrc(k) + '" alt="">';
   return '<div class="sou-2">' + [1, 2].map(function (p) { return '<figure><img src="' + souSrc(k, p) + '" alt=""><figcaption>' + p + "</figcaption></figure>"; }).join("") + "</div>";
 }
 function souChoix() {
-  var st = { t: "etir", z: "tout", min: 10, n: 0 }, date = S.date; st.n = souNum(st.t, st.z);
+  var st = { t: "etir", z: "tout", pa: "AB" }, date = S.date;
   function sg(k, l, stack) { return '<div class="seg' + (stack ? " stack" : " sou-s") + '" role="group">' + l.map(function (x) { return '<button type="button" data-sh="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(st[k]) === String(x[0])) + '">' + (stack ? "<b>" + x[1] + '</b><span class="sub small">' + x[2] + "</span>" : x[1]) + "</button>"; }).join("") + "</div>"; }
   function draw() {
-    st.ex = souPlan(st.t, st.z, st.min, st.n); var s = souSeance(st);
+    var ex = souPlan(st.t, st.z, st.pa);
     return '<h2 id="dlg-t">Étirements et mobilité</h2>' + sg("t", [["etir", "Étirements", "Positions tenues. Le soir ou après l'effort."], ["mob", "Mobilité", "Mouvements lents. À tout moment, même avant une séance."]], true) +
       '<div class="scale"><div class="scale-q"><span>Zone</span></div>' + sg("z", keysOf(SOUZ).map(function (k) { return [k, SOUZ[k]]; })) + "</div>" +
-      '<div class="scale"><div class="scale-q"><span>Durée</span></div>' + sg("min", [[5, "5 min"], [10, "10 min"], [15, "15 min"]]) + "</div>" +
-      '<div class="sou-ap"><div class="sou-pics">' + s.ex.map(souPic).join("") + '</div><p class="small muted">' + s.ex.length + " exercices, " + (s.tours > 1 ? s.tours + " passages" : "1 passage") + ". Sans matériel.</p>" + '<div><button type="button" class="linkbtn" data-sh="autre">Autre sélection</button></div></div>' +
+      '<div class="scale"><div class="scale-q"><span>Passages</span></div>' + sg("pa", [["A", "Le 1er"], ["B", "Le 2e"], ["AB", "Les deux"]]) + "</div>" +
+      '<div class="sou-ap"><div class="sou-pics sou-15">' + ex[0].map(souPic).join("") + '</div><p class="small muted">' + souMinutes(ex) + " min. " + (st.pa === "AB" ? (st.t === "etir" ? "Mêmes muscles dans les deux passages, avec d'autres positions." : "Deux passages, avec d'autres mouvements.") : (st.t === "etir" ? "Tous les muscles" : "Toutes les articulations") + " de la zone, une position chacun" + (st.t === "etir" ? "." : "e.")) + "</p></div>" +
       '<div class="row"><button type="button" class="btn primary grow" data-sh="go">Ajouter la séance</button><button type="button" class="btn quiet" data-sh="cancel">Annuler</button></div>';
   }
   openSheet(draw(), function (b, close, back) {
@@ -1157,28 +1167,33 @@ function souChoix() {
     if (a === "cancel") { close(); return; }
     if (a === "go") {
       close(); if (!Array.isArray(D.souplesse)) D.souplesse = [];
-      D.souplesse.push({ d: date, t: st.t, z: st.z, min: st.min, ex: st.ex.slice(), f: {} }); S.souO = null; persist(); render(); voirBloc("sou-" + (D.souplesse.length - 1)); return;
+      var ex = souPlan(st.t, st.z, st.pa);
+      D.souplesse.push({ d: date, t: st.t, z: st.z, min: souMinutes(ex), v: 3, p3: st.pa, ex: ex, f: {} }); S.souO = null; persist(); render(); voirBloc("sou-" + (D.souplesse.length - 1)); return;
     }
-    if (a === "autre") st.n++; else { st[a] = a === "min" ? Number(v) : v; if (a !== "min") st.n = souNum(st.t, st.z); }
+    st[a] = v;
     var dl = back.querySelector(".dialog"), y = dl.scrollTop; dl.innerHTML = draw(); dl.scrollTop = y;
-    var f = dl.querySelector('[data-sh="' + a + '"]' + (v ? '[data-v="' + v + '"]' : "")); if (f) f.focus({ preventScroll: true });
+    var f = dl.querySelector('[data-sh="' + a + '"][data-v="' + v + '"]'); if (f) f.focus({ preventScroll: true });
   }, true);
 }
 function souBloc(o) {
   var x = o.x, i = o.i, s = souSeance(x), f = souFait(x), n = s.ex.filter(function (k) { return f[k]; }).length;
   if (x.ok) return '<section class="sheet" id="sou-' + i + '"><div class="sheet-head"><h2>' + souTitre(x) + '</h2><span class="state done">Faite</span></div><div class="row spread"><span class="small muted">' + x.min + " min, " + s.ex.length + ' exercices</span><button type="button" class="linkbtn" data-act="sourouvre" data-i="' + i + '">Rouvrir</button></div></section>';
-  return '<section class="sheet" id="sou-' + i + '"><div class="sheet-head"><h2>' + souTitre(x) + '</h2><span class="state">' + (n ? n + " sur " + s.ex.length : x.min + " min") + '</span></div><p class="small muted">' +
+  return '<section class="sheet" id="sou-' + i + '"><div class="sheet-head"><h2>' + souTitre(x) + '</h2><span class="state">' + (n && x.v !== 3 ? n + " sur " + s.ex.length : x.min + " min") + '</span></div><p class="small muted">' +
     (x.t === "etir" ? "Va jusqu'à une tension nette, jamais jusqu'à la douleur. Respire lentement." : "Mouvements lents et contrôlés, sans forcer en bout de course.") +
-    '</p><button type="button" class="btn primary wide" data-act="souguide" data-i="' + i + '">' + (x.p > 0 ? "Reprendre le guidage" : x.t === "etir" ? "Me guider avec le minuteur" : "Me guider pas à pas") + '</button><div class="sou-l">' +
-    s.ex.map(function (k) {
+    '</p><button type="button" class="btn primary wide" data-act="souguide" data-i="' + i + '">' + (x.p > 0 ? "Reprendre le guidage" : x.t === "etir" ? "Me guider avec le minuteur" : "Me guider pas à pas") + '</button><div class="sou-l">' + (s.pa ? s.pa.map(function (l, q) {
+      var ouv = S.souP && S.souP[i + ":" + q] !== undefined ? S.souP[i + ":" + q] : q === (s.pa.length > 1 && s.pa[0].every(function (k) { return f[k]; }) ? 1 : 0);
+      return (s.pa.length > 1 ? '<button type="button" class="sou-h" data-act="soupli" data-v="' + i + ":" + q + '" aria-expanded="' + ouv + '"><b>' + (q ? "2e passage" : "1er passage") + '</b><span class="small muted">' + l.length + " exercices" + "</span></button>" : "") + (ouv || s.pa.length < 2 ? l.map(ligne).join("") : "");
+    }) : s.ex.map(ligne)).join("") + '</div><button type="button" class="btn wide" data-act="soufin" data-i="' + i + '">Terminer</button><div><button type="button" class="btn small quiet danger" data-act="soudel" data-i="' + i + '">Supprimer cette séance</button></div></section>';
+  function ligne(k) {
       var e = SOU[k], ou = S.souO === i + ":" + k;
-      return '<div class="sou-e"><div class="sou-r"><button type="button" class="sou-o" data-act="souex" data-v="' + i + ":" + k + '" aria-expanded="' + ou + '">' + souPic(k) + "<span><b>" + e.n + '</b><span class="small muted">' + souDose(k) + (s.tours > 1 ? ", " + s.tours + " passages" : "") + '</span></span></button><button type="button" class="sou-v" role="checkbox" aria-checked="' + !!f[k] + '" aria-label="' + e.n + ', fait" data-act="soucoche" data-i="' + i + '" data-k="' + k + '"><i aria-hidden="true">' + (f[k] ? "✓" : "") + "</i></button></div>" +
+      return '<div class="sou-e"><div class="sou-r"><button type="button" class="sou-o" data-act="souex" data-v="' + i + ":" + k + '" aria-expanded="' + ou + '">' + souPic(k) + "<span>" + (x.v === 3 ? '<span class="sou-m">' + souMuscle(k) + "</span>" : "") + "<b>" + e.n + '</b><span class="small muted">' + souDose(k, x) + (s.tours > 1 ? ", " + s.tours + " passages" : "") + '</span></span></button><button type="button" class="sou-v" role="checkbox" aria-checked="' + !!f[k] + '" aria-label="' + e.n + ', fait" data-act="soucoche" data-i="' + i + '" data-k="' + k + '"><i aria-hidden="true">' + (f[k] ? "✓" : "") + "</i></button></div>" +
         (ou ? '<div class="sou-d">' + souGrand(k) + "<p>" + e.i + "</p>" + (e.s ? '<p class="small muted">Tu dois le sentir ici : ' + souMin1(e.s) + ".</p>" : "") + '<p class="tiny muted">' + e.e + '</p><div><button type="button" class="btn small" data-act="souremp" data-i="' + i + '" data-k="' + k + '">Remplacer cet exercice</button></div></div>' : "") + "</div>";
-    }).join("") + '</div><button type="button" class="btn wide" data-act="soufin" data-i="' + i + '">Terminer</button><div><button type="button" class="btn small quiet danger" data-act="soudel" data-i="' + i + '">Supprimer cette séance</button></div></section>';
+  }
 }
 function souAct(a, b) {
   var i = Number(b.dataset.i), x = Array.isArray(D.souplesse) ? D.souplesse[i] : null;
   if (a === "souex") { S.souO = S.souO === b.dataset.v ? null : b.dataset.v; render(); return; }
+  if (a === "soupli") { S.souP = S.souP || {}; S.souP[b.dataset.v] = b.getAttribute("aria-expanded") !== "true"; render(); return; }
   if (!souOk(x)) return;
   if (a === "souguide") { souGuide(x, i); return; }
   if (a === "souremp") { souRemplace(x, i, b.dataset.k); return; }
@@ -1194,13 +1209,14 @@ function souAct(a, b) {
 /* Semaine : une ligne discrète sous la séance du jour */
 function souSemaine(d) { return souJour(d).filter(function (o) { return o.x.ok; }).map(function (o) { return '<span class="sou-w">' + (o.x.t === "etir" ? "Étirements" : "Mobilité") + ", " + o.x.min + " min</span>"; }).join(""); }
 function souRemplace(x, i, k) {
-  var ex = souEx(x), pr = x.t === "etir" ? "et-" : "mo-", G = keysOf(SOUG).filter(function (g) { return SOUG[g][1].slice(0, 3) === pr; }), g0 = G.filter(function (g) { return SOUG[g].indexOf(k) > 0; })[0];
+  var ex = souEx(x), pr = x.t === "etir" ? "et-" : "mo-", G = keysOf(SOUG).filter(function (g) { return SOUG[g][0].slice(0, 3) === pr; }), g0 = souMuscle(k);
   if (ex.indexOf(k) < 0) return;
-  function rang(g, t) { var l = SOUG[g].slice(1).filter(function (q) { return ex.indexOf(q) < 0; }); return !l.length ? "" : '<p class="sou-gt">' + t + '</p><div class="pick-list">' + l.map(function (q) { return '<button type="button" class="pick sou-p" data-sh="q" data-v="' + q + '">' + souPic(q) + "<span><b>" + SOU[q].n + '</b><span class="small muted">' + souDose(q) + "</span></span></button>"; }).join("") + "</div>"; }
-  var m = g0 ? rang(g0, "Même zone : " + souMin1(SOUG[g0][0])) : "";
-  openSheet('<h2 id="dlg-t">Remplacer</h2><p class="small muted">À la place de « ' + SOU[k].n + " ».</p>" + m + G.filter(function (g) { return g !== g0; }).map(function (g) { return rang(g, SOUG[g][0]); }).join("") + '<div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>', function (b, close) {
+  function rang(g, t) { var l = SOUG[g].filter(function (q) { return ex.indexOf(q) < 0; }); return !l.length ? "" : '<p class="sou-gt">' + t + '</p><div class="pick-list">' + l.map(function (q) { return '<button type="button" class="pick sou-p" data-sh="q" data-v="' + q + '">' + souPic(q) + "<span><b>" + SOU[q].n + '</b><span class="small muted">' + souDose(q, x) + "</span></span></button>"; }).join("") + "</div>"; }
+  openSheet('<h2 id="dlg-t">Remplacer</h2><p class="small muted">À la place de « ' + SOU[k].n + " ».</p>" + (g0 ? rang(g0, "Même zone : " + souMin1(g0)) : "") + G.filter(function (g) { return g !== g0; }).map(function (g) { return rang(g, g); }).join("") + '<div><button type="button" class="btn wide" data-sh="cancel">Annuler</button></div>', function (b, close) {
     close(); if (b.dataset.sh !== "q" || !SOU[b.dataset.v]) return;
-    var v = b.dataset.v; x.ex = ex.map(function (q) { return q === k ? v : q; }); delete souFait(x)[k]; delete x.p; S.souO = i + ":" + v; persist(); render();
+    var v = b.dataset.v, ch = function (l) { return l.map(function (q) { return q === k ? v : q; }); };
+    x.ex = x.v === 3 ? souPasses(x).map(ch) : ch(ex); if (x.v === 3) x.min = souMinutes(x.ex);
+    delete souFait(x)[k]; delete x.p; S.souO = i + ":" + v; persist(); render();
   }, true);
 }
 function souTexte(mon) {
@@ -1211,6 +1227,7 @@ function souTexte(mon) {
 var SOU_PREP = 6;
 function souEtapes(x) {
   var s = souSeance(x), out = [];
+  if (s.pa) { s.pa.forEach(function (l, q) { l.forEach(function (k, j) { (SOU[k].c ? [1, 2] : [0]).forEach(function (c) { out.push({ k: k, j: j, t: 1, q: q, c: c, s: x.t === "etir" ? 30 : 0 }); }); }); }); return out; }
   for (var t = 1; t <= s.tours; t++) s.ex.forEach(function (k, j) { (SOU[k].c ? [1, 2] : [0]).forEach(function (c) { out.push({ k: k, j: j, t: t, c: c, s: x.t === "etir" ? (c ? 30 : 60) : 0 }); }); });
   return out;
 }
@@ -1252,7 +1269,7 @@ function souGuide(x, i) {
     var e = E[n], o = SOU[e.k], nx = null; for (var j = n + 1; j < E.length && !nx; j++) if (E[j].k !== e.k) nx = E[j];
     var bipOn = !(D.vue && D.vue.bip === false), cote = e.c ? (e.c === 1 ? "Premier côté" : "Autre côté") : "";
     var cercle = '<div class="sou-t' + (ph === "prep" && e.s ? " prep" : "") + '"><svg viewBox="0 0 200 200" width="150" height="150" aria-hidden="true"><circle cx="100" cy="100" r="86" class="f"/><circle id="sou-c" cx="100" cy="100" r="86" class="a" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="0" transform="rotate(-90 100 100)"/></svg><div>' + (e.s ? '<b id="sou-t">' + duree() + "</b><span>" + (pause ? "en pause" : ph === "prep" ? "en place" : "secondes") + "</span>" : "<b>" + (e.c ? 8 : 10) + "</b><span>fois</span>") + "</div></div>";
-    return '<div class="sou-g"><div class="row spread"><span class="small muted">Exercice ' + (e.j + 1) + " sur " + s.ex.length + (s.tours > 1 ? ", passage " + e.t + " sur " + s.tours : "") + '</span><button type="button" class="linkbtn" data-sh="x">Quitter</button></div><div class="sou-b" aria-hidden="true">' + s.ex.map(function (k, j) { return '<i class="' + (j < e.j ? "f" : j === e.j ? "c" : "") + '"></i>'; }).join("") + '</div><h2 id="dlg-t" tabindex="-1">' + o.n + "</h2>" + souGrand(e.k) + "<p>" + o.i + "</p>" + cercle +
+    return '<div class="sou-g"><div class="row spread"><span class="small muted">Exercice ' + (e.j + 1) + " sur " + (s.pa ? s.pa[e.q].length : s.ex.length) + (s.pa && s.pa.length > 1 ? (e.q ? ", 2e passage" : ", 1er passage") : "") + (s.tours > 1 ? ", passage " + e.t + " sur " + s.tours : "") + '</span><button type="button" class="linkbtn" data-sh="x">Quitter</button></div><div class="sou-b" aria-hidden="true">' + (s.pa ? s.pa[e.q] : s.ex).map(function (k, j) { return '<i class="' + (j < e.j ? "f" : j === e.j ? "c" : "") + '"></i>'; }).join("") + '</div><div>' + (s.pa ? '<span class="sou-m">' + souMuscle(e.k) + "</span>" : "") + '<h2 id="dlg-t" tabindex="-1">' + o.n + "</h2></div>" + souGrand(e.k) + "<p>" + o.i + "</p>" + cercle +
       '<p class="sou-c" role="status"><b>' + (e.s && ph === "prep" ? (e.c === 2 ? "Change de côté" : "Mets-toi en place") : cote || (e.k === "mo-nuque" || e.k === "mo-vrille" || e.k === "mo-tete" ? "En changeant de côté à chaque fois" : "Les deux côtés ensemble")) + "</b></p>" +
       '<div class="row">' + (e.s ? '<button type="button" class="btn grow" data-sh="p">' + (pause ? "Reprendre" : "Pause") + "</button>" : '<button type="button" class="btn grow" data-sh="prec"' + (n ? "" : " disabled") + ">Précédent</button>") + '<button type="button" class="btn primary grow" data-sh="suiv">' + (n === E.length - 1 ? "Terminer" : "Suivant") + "</button></div>" +
       '<div class="row spread">' + (nx ? '<span class="small muted">Ensuite : ' + souMin1(SOU[nx.k].n) + "</span>" : "<span></span>") + (e.s ? '<button type="button" class="linkbtn sou-son" data-sh="bip" aria-pressed="' + bipOn + '">' + (bipOn ? "Couper le bip" : "Activer le bip") + "</button>" : "") + "</div></div>";
@@ -5999,7 +6016,7 @@ function onAct(ev) {
     case "chgopen": (function () { var cid = b.dataset.id, ci = cid.lastIndexOf("_"); chgSheet(cid.slice(0, ci), cid.slice(ci + 1)); })(); break;
     case "chgundo": chgUndo(b.dataset.id); break;
     case "librecpt": (function () { var L = libreOf(S.date); if (!L) return; var v = b.dataset.v; if (v === "") delete L.compte; else { L.compte = v === "1"; delete L.compte; var au = libreCompte(L, L.remplace, S.date).auto; if (!!au !== (v === "1")) L.compte = v === "1"; } persist(); render(); })(); break;
-    case "souex": case "soucoche": case "soufin": case "sourouvre": case "soudel": case "souremp": case "souguide": souAct(b.dataset.act, b); break;
+    case "soupli": case "souex": case "soucoche": case "soufin": case "sourouvre": case "soudel": case "souremp": case "souguide": souAct(b.dataset.act, b); break;
     case "avmarque": (function (id) { var s = D.seances[id]; if (!s) return; s.semaine = weekOf(s.date) + 1; s.avSem = 1; persist(); render(); voirBloc("sess-" + id); })(b.dataset.id); break;
     case "seancedel": (function (id) {
       var s = D.seances[id]; if (!s) return; var nm = s.type === LIBRE ? "la séance libre" : shortName(s.type);
