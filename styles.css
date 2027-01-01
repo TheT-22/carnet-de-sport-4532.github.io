@@ -758,3 +758,8 @@ ul.rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .sou-m { display: block; font-size: 13px; font-weight: 650; color: var(--steel); }
 .sou-h { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); font: inherit; cursor: pointer; }
 .sou-h b { font-weight: 700; } .sou-h .small::after { content: " ▾"; } .sou-h[aria-expanded="true"] .small::after { content: " ▴"; }
+.sou-r2 { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0 auto; width: max-content; padding: 3px 10px; border-radius: 999px; background: #fff; color: #1c2025; font-size: 13px; font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) { .sou-t.souffle svg { animation: souffle 6s ease-in-out infinite; transform-origin: center; } }
+@keyframes souffle { 0%, 100% { transform: scale(.84); } 45% { transform: scale(1); } }
+.sou-2.sou-3 { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sou-3 .sou-r2 { bottom: 5px; padding: 2px 8px; font-size: 12px; }
